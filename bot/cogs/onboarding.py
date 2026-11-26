@@ -10,6 +10,7 @@ from core.config import GUILD_NAME, GUILD_TAG, GUILD_ID
 from core.permissions import is_officer
 from core.db import async_execute
 from core.config_store import get_config_async, invalidate
+from cogs.guildcheck import load_guildcheck_config, registry_upsert, albion_search_player
 
 
 class OnboardConfig:
@@ -107,7 +108,8 @@ def check_officer_permission(user: discord.Member, config: 'OnboardConfig' = Non
     return is_officer(user)
 
 
-async def _get_member_or_fetch(guild: discord.Guild, user_id: int):
+async def _get_member_or_fetch(guild: discord.Guild, user_id: int, *, strict: bool = False):
+    """strict=True: NotFound -> None (member left); other errors propagate (transient)."""
     if not guild or not user_id:
         return None
     member = guild.get_member(user_id)
@@ -115,7 +117,11 @@ async def _get_member_or_fetch(guild: discord.Guild, user_id: int):
         return member
     try:
         return await guild.fetch_member(user_id)
+    except discord.NotFound:
+        return None
     except Exception:
+        if strict:
+            raise
         return None
 
 
@@ -637,13 +643,14 @@ class OfficerApprovalView(discord.ui.View):
                 if child.custom_id == "onboard_rename":
                     child.disabled = True
 
-    async def _set_message_state(self, message, embed, status, ign_name, yob, *, content, actor, target_user_id=None):
+    async def _set_message_state(self, message, embed, status, ign_name, yob, *, content, actor, target_user_id=None, registered=False):
         prefix = "✅ Đã duyệt" if status == "approved" else "❌ Đã từ chối"
         if embed:
             embed.title = f"{prefix}: {ign_name}"
             embed.color = discord.Color.green() if status == "approved" else discord.Color.red()
             user_part = f"User: {target_user_id} | " if target_user_id else ""
-            footer = f"{user_part}YOB: {yob} | {status.title()} bởi {actor}"
+            reg_part = " | Đã register" if (status == "approved" and registered) else ""
+            footer = f"{user_part}YOB: {yob} | {status.title()} bởi {actor}{reg_part}"
             if message.id in self.cog.renamed_applications:
                 footer += " | Nickname đã đổi"
             embed.set_footer(text=footer)
@@ -669,7 +676,12 @@ class OfficerApprovalView(discord.ui.View):
                 return await interaction.followup.send("✅ Đơn này đã được xử lý.", ephemeral=True)
             target_user_id, ign_name, yob, _ = get_onboard_data(interaction)
             guild = interaction.guild
-            member = await _get_member_or_fetch(guild, target_user_id)
+            try:
+                member = await _get_member_or_fetch(guild, target_user_id, strict=True)
+            except Exception as error:
+                return await interaction.followup.send(
+                    f"⚠️ Không tra cứu được thành viên, đơn vẫn chờ duyệt, thử lại sau: `{error}`", ephemeral=True
+                )
             bot_member = guild.me if guild else None
             if bot_member and member and member.id == bot_member.id:
                 member = None
@@ -677,26 +689,54 @@ class OfficerApprovalView(discord.ui.View):
                 role_id = self.cog.config.member_role_id
                 role = guild.get_role(int(role_id)) if role_id and str(role_id).isdigit() else None
                 if not role_id:
-                    await interaction.followup.send(
-                        "⚠️ Chưa cài đặt Member Role nên bot không thể cấp role. Dùng `/recuibot setup_roles` để cài!",
+                    return await interaction.followup.send(
+                        "⚠️ Chưa cài đặt Member Role nên chưa duyệt đơn. Dùng `/recuibot setup_roles` để cài rồi bấm lại!",
                         ephemeral=True,
                     )
                 elif not role:
-                    await interaction.followup.send(
-                        "⚠️ Role ID đã lưu không tồn tại. Dùng `/recuibot setup_roles` để cài lại!",
+                    return await interaction.followup.send(
+                        "⚠️ Role ID đã lưu không tồn tại nên chưa duyệt đơn. Dùng `/recuibot setup_roles` để cài lại rồi bấm lại!",
                         ephemeral=True,
                     )
                 else:
                     try:
                         await member.add_roles(role)
                     except Exception as error:
-                        await interaction.followup.send(f"⚠️ Không thể cấp role: `{error}`", ephemeral=True)
+                        return await interaction.followup.send(
+                            f"⚠️ Không thể cấp role nên đơn vẫn chờ duyệt, thử lại sau: `{error}`", ephemeral=True
+                        )
             else:
                 await interaction.followup.send(
                     "⚠️ Không tìm thấy thành viên này trong server (có thể họ đã out).", ephemeral=True
                 )
 
+            # Kiểm tra xem thành viên đã ở trong guild in-game hay chưa để register
+            is_registered_now = False
+            gc_region = "Asia"
+            try:
+                gc_config = await load_guildcheck_config()
+                gc_region = gc_config.get("region", "Asia")
+                guild_id_albion = gc_config.get("guild_id", "").strip()
+
+                if guild_id_albion and member and target_user_id:
+                    # Tra cứu thông tin in-game của nhân vật
+                    p_data = await albion_search_player(gc_region, ign_name)
+                    if p_data and p_data.get("GuildId") == guild_id_albion:
+                        # Thực tế ĐÃ Ở TRONG GUILD TNC IN-GAME -> Đăng ký ngay!
+                        reg_err = await registry_upsert(
+                            discord_id=str(target_user_id),
+                            player_id=p_data["Id"],
+                            ign=p_data.get("Name", ign_name),
+                            region=gc_region,
+                            registered_by=str(interaction.user.id),
+                        )
+                        if not reg_err:
+                            is_registered_now = True
+            except Exception as check_err:
+                print(f"[onboarding] Lỗi kiểm tra register khi duyệt đơn: {check_err}")
+
             message = interaction.message
+            reg_status_text = " • [Đã register]" if is_registered_now else ""
             try:
                 await self._set_message_state(
                     message,
@@ -704,9 +744,10 @@ class OfficerApprovalView(discord.ui.View):
                     "approved",
                     ign_name,
                     yob,
-                    content=f"✅ Đơn apply của **{ign_name}** đã được duyệt bởi <@{interaction.user.id}>.",
+                    content=f"✅ Đơn apply của **{ign_name}** đã được duyệt bởi <@{interaction.user.id}>.{reg_status_text}",
                     actor=interaction.user.display_name,
                     target_user_id=target_user_id,
+                    registered=is_registered_now,
                 )
             except Exception as error:
                 return await interaction.followup.send(f"❌ Không thể cập nhật trạng thái đơn: `{error}`", ephemeral=True)
@@ -725,6 +766,18 @@ class OfficerApprovalView(discord.ui.View):
                 await interaction.channel.send(welcome_msg)
             except Exception as error:
                 await interaction.followup.send(f"❌ Đơn đã duyệt nhưng không thể gửi lời chào: `{error}`", ephemeral=True)
+
+            # Nếu chưa ở trong guild in-game lúc duyệt đơn -> gửi nhắc nhở register sau
+            if not is_registered_now:
+                remind_msg = (
+                    f"📌 **Lưu ý:** Sau khi Officer duyệt đơn của bạn **trong game Albion**, "
+                    f"hãy gõ lệnh `/registertnc region:{gc_region} ign:{ign_name}` "
+                    f"để hoàn tất xác thực thành viên chính thức của {GUILD_TAG} nhé!"
+                )
+                try:
+                    await interaction.channel.send(remind_msg)
+                except Exception:
+                    pass
 
     @discord.ui.button(label="Rename", style=discord.ButtonStyle.primary, custom_id="onboard_rename")
     async def rename_member(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -810,6 +863,20 @@ class Onboarding(commands.Cog):
         self.bot.add_view(ApplyLaunchView(self))
         self.bot.add_view(RulesConfirmView(self))
         self.bot.add_view(ApplicantConfirmView(self))
+        # cog_load chạy trong setup_hook, trước khi cache sẵn sàng: quét sau wait_until_ready.
+        self._restore_task = asyncio.create_task(self._restore_application_views())
+
+    async def cog_unload(self):
+        task = getattr(self, "_restore_task", None)
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    async def _restore_application_views(self):
+        await self.bot.wait_until_ready()
         forum_id = self.config.apply_channel_id
         forum = self.bot.get_channel(int(forum_id)) if forum_id and str(forum_id).isdigit() else None
         if not isinstance(forum, discord.ForumChannel):

@@ -27,7 +27,7 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **Onboarding** | `/recuibot post_panel`, `/recuibot setup_channels`, `/recuibot set_apply_channel`, `/recuibot setup_roles`, `/recuibot toggle`, `/recuibot list` | Hệ thống Bot Thư Ký tiếp đón thành viên mới, gửi bảng Apply Modal 12 câu hỏi (`post_panel`), duyệt đơn qua Forum/Text channel, `/recuibot list` xem cấu hình & đơn chờ |
 | **Siphoned Points** | `/spupdate`, `/spcheck`, `/sphistory`, `/sptop`, `/splog`, `/spexport`, `/addsp`, `/removesp`, `/removesprole`, `/resetsp` | Import log `.txt` atomic, cộng dồn điểm, lịch sử và xếp hạng theo khoảng thời gian |
 | **Massing** | `/massing`, `/massing_cta`, `/masstemplatelist`, `/masstemplatedelete` | Tạo party PVP/PVE/CTA ZvZ theo role/weapon, UI linh hoạt (Select Menu/Buttons), tra cứu Build Guide trang bị chuẩn, lưu template, tự khôi phục sau restart |
-| **GuildCheck** | `/guildconfig`, `/guildcheck`, `/guildmembers`, `/guildaudit`, `/newmembers [days]` | Cấu hình guild, tra cứu thành viên in-game, hiển thị bảng phân trang thành viên guild & fame, đối soát nhân sự In-game vs Discord, `/newmembers` lọc thành viên mới vào guild qua Discord API (0đ) |
+| **GuildCheck** | `/guildconfig`, `/guildcheck`, `/guildmembers`, `/guildaudit`, `/guildwhitelist`, `/newmembers [days]`, `/registertnc`, `/unregistertnc`, `/registerlist`, `/forcestrip` | Cấu hình guild, tra cứu thành viên in-game, hiển thị bảng phân trang thành viên guild & fame, đối soát nhân sự In-game vs Discord (hỗ trợ whitelist IGN acc phụ/bot), đăng ký IGN ↔ Discord (phân trang trực tiếp), **tự động gỡ role khi thành viên rời guild in-game**, lệnh `/forcestrip` quét & gỡ role ngay lập tức |
 | **Alo (TTS)** | `/alojoin`, `/aloleave`, `/alonametoggle`, `/alo`, `/aloconfig`, `/alomute`, `/alounmute` | Đọc tin nhắn text thành giọng nói (gTTS) vào voice channel, tự rejoin khi rớt mạng |
 | **Core-Bank** | `/coresetup`, `/coreadd`, `/coreremove`, `/coreautoreact`, `/corelist` | Tự động thả emoji reaction lên ảnh core nộp vào kênh, quy đổi ra giá trị silver |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
@@ -51,6 +51,22 @@ SP/CoreBank/LastSeen/config ở các bảng chuyên biệt. `bot/Storage/` là l
 - SP economy/history/watermark commit atomic; Core payment ledger giữ kết quả chưa rõ để đối soát,
   không tự retry API ngoài khi có khả năng đã cộng/trừ tiền.
 - Chi tiết schema, migration và rollout: [DATABASE_ARCHITECTURE.md](DATABASE_ARCHITECTURE.md).
+
+### Sửa lỗi review vòng hai
+
+- File SP phải là export gốc, đầy đủ theo từng giây; không bảo đảm chống trùng cho file bị cắt/sửa thủ công.
+- Migration mới chỉ thay đổi schema/hành vi về sau; không tự sửa điểm hoặc lịch sử cũ đã sai.
+- Onboarding chỉ hoàn tất sau khi cấp role thành công; CTA và nút duyệt được phục hồi sau restart.
+- Dashboard chỉ cho sửa sau khi tải cấu hình thành công; các lần autosave được tuần tự hóa xuyên chuyển module.
+- TTS có timeout và dọn audio tạm.
+- Sau merge vẫn phải backup và apply migration có chủ đích trước deploy. PR không tự đổi DB production.
+
+Migration tài chính mới: `scripts/migrations/20261117_financial_integrity.sql`, chạy qua
+`scripts/apply_schema.py` để áp dụng đúng thứ tự cùng hardening. Reset SP giữ lịch sử và mốc import;
+snapshot SP được nhập totals + mốc trong một transaction và từ chối target đã có dữ liệu.
+CoreBank không tự gửi lại khoản chưa rõ kết quả. Chỉ dùng `corebank_reconcile.py --worker-stopped`
+cho khoản `pending` sau khi thực sự dừng worker và đối soát provider; cờ này là xác nhận của operator,
+không phải lệnh dừng bot. Không suy ra việc chưa thanh toán chỉ từ tuổi của ledger row.
 
 ## Triển khai bot
 
@@ -94,6 +110,21 @@ pytest bot/tests -v
 
 CI chạy `pytest tests -v` từ `bot/`. `pytest.ini` cấu hình `pythonpath = . bot` để cả hai cách
 chạy đều import được module ở thư mục gốc (như `test_api_key/`) và trong `bot/`.
+
+Kiểm tra tài chính trong `test_finance_round2.py` tự tạo PostgreSQL tạm trên Unix socket,
+không dùng `DATABASE_URL` thật. Cần `initdb`/`pg_ctl` trên PATH; CI thêm chúng qua `pg_config --bindir`.
+
+Dashboard (Node 22.18+ và Chrome cho browser tests):
+
+```bash
+cd web_dashboard
+node --test tests/clientSaveQueue.test.mjs
+node --test tests/ui/config-pages.test.mjs
+npx tsc --noEmit --incremental false
+```
+
+Đặt `CHROME_PATH` nếu Chrome không ở đường dẫn mặc định macOS. Browser harness chỉ sao chép UI
+sang app tạm, không sao chép `.env`, API routes hay proxy; API được trả bằng fixture trong test.
 
 ## Lưu ý bảo mật
 

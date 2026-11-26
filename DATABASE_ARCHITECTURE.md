@@ -28,6 +28,7 @@ Không còn `core.database` forwarding shim hoặc GitHub JSON-sync startup stub
 | `user_activity` | LastSeen; flush lỗi giữ dirty để retry. |
 | `alo_tts_config` | Cấu hình TTS. Queue runtime được gắn channel/session nguồn. |
 | `json_storage` | Party/template, GuildCheck và heartbeat theo file-name key. |
+| `member_registry` | Liên kết IGN ↔ Discord cho auto-strip; RLS và table grants chỉ cho backend. |
 | `discord_channels`, `discord_roles` | Danh mục Discord được Sync cập nhật. |
 | `system_logs` | Log bot; Overview/API logs đọc bảng này, không đọc bảng `logs` cũ. |
 | `ai_config`, `chat_history` | Contract lịch sử còn dùng bởi dashboard/helper; chatbot chạy repo riêng. Không tự chuyển dữ liệu giữa hai project. |
@@ -42,11 +43,21 @@ UnbelievaBoat PATCH là phép đổi balance bên ngoài transaction PostgreSQL.
 
 Ledger giữ `pending`/`unknown` hoặc `reverting`/`refund_unknown` khi chưa xác minh; record cũ không mặc định đã trả tiền. `scripts/corebank_reconcile.py` yêu cầu credit key, quyết định, actor và bằng chứng; legacy cần bổ sung guild, recipient, emoji key, tên và display snapshot. DB lưu actor/evidence/timestamp. Helper chỉ ghi kết quả đã kiểm chứng, không gọi bank API và không suy ra kết quả từ balance hiện tại.
 
+Đánh dấu `not_paid` cho `pending` yêu cầu `--worker-stopped`: operator phải thực sự dừng worker
+và kiểm tra provider trước; cờ chỉ ghi nhận xác nhận, không tự dừng bot. Không dùng tuổi row để suy
+ra request đã kết thúc. Khoản `unknown`/`refund_unknown` không được tự gửi lại.
+
 ## SP transaction và autosave
 
 SP import parse các dòng hợp lệ, không phụ thuộc thứ tự file. RPC lock watermark, cộng delta, ghi history và tiến watermark trong cùng transaction; failure rollback toàn bộ. Các lệnh chỉnh/reset điểm dùng cùng lock, không upsert whole snapshot cũ đè import concurrent.
 
-Dashboard PATCH chỉ gửi field thay đổi. Core emoji map dùng atomic per-key mutation; thay hai key khác nhau không mất nhau. Token không có trong PATCH nghĩa là giữ token đang lưu. UI serialize edits cùng page; persist thành công nhưng reload lỗi vẫn giữ trạng thái DB đã lưu và hiển thị chưa áp dụng.
+Export SP phải đầy đủ theo từng giây. Tại giây watermark, RPC đối soát số lần xuất hiện theo
+player/reason/amount; nhóm legacy thiếu reason đối soát tổng count theo player/amount. Các dòng
+giống hệt vẫn được giữ đúng multiplicity, không thu gọn thành một hash. Reset giữ watermark và
+history; snapshot có totals phải kèm timestamp thật và commit cùng transaction. Không chữa các
+history row cũ tự động, không bảo đảm file bị cắt/sửa hoặc backfill trước watermark.
+
+Dashboard PATCH chỉ gửi field thay đổi. Core emoji map dùng atomic per-key mutation; thay hai key khác nhau không mất nhau. Token không có trong PATCH nghĩa là giữ token đang lưu. Editor chỉ mở sau khi GET config thành công; queue autosave tồn tại xuyên unmount/remount trong cùng tab và GET chờ queue drain. Persist thành công nhưng reload lỗi vẫn giữ trạng thái DB đã lưu và hiển thị chưa áp dụng.
 
 ## Reload và health
 
@@ -68,7 +79,7 @@ python scripts/apply_schema.py
 
 Runner lấy `DIRECT_URL` hoặc `DATABASE_URL` từ environment, không đọc dotenv khi import, không split SQL bằng dấu `;`, không log connection string có password. Dependency: `psycopg[binary]` trong requirements. Thay đổi schema qua cơ chế SQL đã version hóa; `node scripts/db-exec.js "SQL_DDL"` vẫn là tiện ích DDL theo quy tắc repo khi chạy trên DB được cấp quyền.
 
-`scripts/migration.sql` là snapshot lịch sử chứa UPSERT số dư/watermark/config; **không áp file này để bootstrap/upgrade DB đang hoạt động**. `schema_v2.sql` là migration lịch sử, không nằm trong runner hiện hành. Không reset/truncate hoặc seed snapshot vận hành để migration xanh.
+Snapshot lịch sử `migration.sql` và `schema_v2.sql` đã bị xóa khỏi repo; chỉ `schema.sql` + `migrations/*` là nguồn schema. Không reset/truncate hoặc seed dữ liệu vận hành để migration xanh.
 
 Bootstrap tạo đủ bảng trước FK/index/RLS/RPC. Upgrade additive giữ dữ liệu legacy; FK `NOT VALID` giữ orphan cũ mà vẫn kiểm tra writes mới. Cần đối soát orphan có chủ đích trước validate, không map nhãn nguồn thành guild ID giả. RLS và table privileges chỉ cho backend service role; RPC state-changing chỉ service-role execute.
 
