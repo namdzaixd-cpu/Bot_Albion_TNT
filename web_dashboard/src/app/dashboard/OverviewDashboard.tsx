@@ -12,7 +12,6 @@ type OverviewData = {
     members: number | null;
     members_live: boolean;
     corebank_total: number;
-    blacklist_count: number;
     ai_today: number;
   };
   modules: ModuleState[];
@@ -35,11 +34,9 @@ function parseOverviewData(value: unknown): OverviewData | null {
   }
   const membersLive = Reflect.get(rawStats, 'members_live');
   const corebankTotal = Reflect.get(rawStats, 'corebank_total');
-  const blacklistCount = Reflect.get(rawStats, 'blacklist_count');
   const aiToday = Reflect.get(rawStats, 'ai_today');
   if (typeof membersLive !== 'boolean') return null;
   if (typeof corebankTotal !== 'number' || !Number.isFinite(corebankTotal)) return null;
-  if (typeof blacklistCount !== 'number' || !Number.isFinite(blacklistCount)) return null;
   if (typeof aiToday !== 'number' || !Number.isFinite(aiToday)) return null;
   if (!Array.isArray(value.modules) || !Array.isArray(value.activity)) return null;
 
@@ -72,7 +69,6 @@ function parseOverviewData(value: unknown): OverviewData | null {
       members: memberCount,
       members_live: membersLive,
       corebank_total: corebankTotal,
-      blacklist_count: blacklistCount,
       ai_today: aiToday,
     },
     modules,
@@ -87,7 +83,6 @@ const MODULE_LABELS: Record<string, string> = {
   guildcheck: "GuildCheck System",
   massing: "Massing / CTA",
   siphoned: "Siphoned Energy",
-  blacklist: "Blacklist",
   corebank: "Quản lý Core-Bank",
   ai: "AI Assistant & TTS",
   vision: "AI Vision",
@@ -157,7 +152,6 @@ export default function OverviewDashboard() {
     members: null,
     members_live: false,
     corebank_total: 0,
-    blacklist_count: 0,
     ai_today: 0,
   });
   const [modules, setModules] = useState<ModuleState[]>([]);

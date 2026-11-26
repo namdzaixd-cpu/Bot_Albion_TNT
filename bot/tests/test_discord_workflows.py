@@ -6,7 +6,6 @@ import cogs.alo_tts as alo_tts
 import cogs.lastseen as lastseen
 import cogs.massing as massing
 import cogs.guildcheck as guildcheck
-import cogs.update_translator as update_translator
 
 
 def _party():
@@ -464,107 +463,6 @@ def test_guildconfig_acknowledges_before_storage_read_and_write():
 
         assert events == ["ack", "load", "save"]
         interaction.edit_original_response.assert_awaited_once()
-
-    asyncio.run(run())
-
-
-def test_utconfig_acknowledges_before_storage_read_and_write():
-    async def run():
-        events = []
-        interaction = mock.Mock()
-        interaction.guild = mock.Mock()
-        interaction.user = mock.Mock()
-        interaction.response.defer = mock.AsyncMock(side_effect=lambda **kwargs: events.append("ack"))
-        interaction.edit_original_response = mock.AsyncMock()
-        cog = update_translator.UpdateTranslatorCog(mock.Mock())
-        choice = mock.Mock(value="off")
-
-        async def load_config():
-            events.append("load")
-            return {"enabled": True, "channel_ids": []}
-
-        async def save_config(config):
-            events.append("save")
-
-        with (
-            mock.patch.object(update_translator, "is_officer", return_value=True),
-            mock.patch.object(update_translator, "load_config", new=mock.AsyncMock(side_effect=load_config)),
-            mock.patch.object(update_translator, "save_config", new=mock.AsyncMock(side_effect=save_config)),
-        ):
-            await update_translator.UpdateTranslatorCog.utconfig_cmd.callback(
-                cog, interaction, enable=choice
-            )
-
-        assert events == ["ack", "load", "save"]
-        interaction.edit_original_response.assert_awaited_once()
-
-    asyncio.run(run())
-
-def test_translator_reuses_and_unarchives_mapped_thread():
-    class FakeThread:
-        def __init__(self):
-            self.id = 55
-            self.archived = True
-            self.edit = mock.AsyncMock()
-
-    async def run():
-        bot = mock.Mock()
-        thread = FakeThread()
-        bot.get_channel.return_value = None
-        bot.fetch_channel = mock.AsyncMock(return_value=thread)
-        cog = update_translator.UpdateTranslatorCog(bot)
-        message = mock.Mock(id=10)
-        message.create_thread = mock.AsyncMock()
-        with (
-            mock.patch.object(update_translator.discord, "Thread", FakeThread),
-            mock.patch.object(update_translator, "load_config", new=mock.AsyncMock(return_value={"threads": {"10": "55"}})),
-        ):
-            result = await cog._get_or_create_thread(message, "update text")
-
-        assert result is thread
-        thread.edit.assert_awaited_once_with(archived=False)
-        message.create_thread.assert_not_awaited()
-        bot.fetch_channel.assert_awaited_once_with(55)
-
-    asyncio.run(run())
-
-
-def test_translator_serializes_concurrent_thread_creation_for_one_message():
-    class FakeThread:
-        def __init__(self):
-            self.id = 55
-            self.archived = False
-
-    async def run():
-        state = {"threads": {}}
-        thread = FakeThread()
-        bot = mock.Mock()
-        bot.get_channel.side_effect = lambda channel_id: thread if int(channel_id) == thread.id else None
-        cog = update_translator.UpdateTranslatorCog(bot)
-        message = mock.Mock(id=10, thread=None)
-        message.create_thread = mock.AsyncMock(return_value=thread)
-        cog._make_title = mock.AsyncMock(return_value="Update")
-
-        async def load_config():
-            return deepcopy(state)
-
-        async def save_config(config):
-            state.clear()
-            state.update(deepcopy(config))
-
-        with (
-            mock.patch.object(update_translator.discord, "Thread", FakeThread),
-            mock.patch.object(update_translator, "load_config", new=mock.AsyncMock(side_effect=load_config)),
-            mock.patch.object(update_translator, "save_config", new=mock.AsyncMock(side_effect=save_config)),
-        ):
-            first, second = await asyncio.gather(
-                cog._get_or_create_thread(message, "update text"),
-                cog._get_or_create_thread(message, "update text"),
-            )
-
-        assert first is thread and second is thread
-        message.create_thread.assert_awaited_once()
-        assert state["threads"]["10"] == 55
 
     asyncio.run(run())
 

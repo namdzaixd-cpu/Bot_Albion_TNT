@@ -97,18 +97,6 @@ CREATE TABLE IF NOT EXISTS public.core_credited (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.blacklist (
-    discord_id text PRIMARY KEY,
-    ingame_name text,
-    ingame_id text,
-    reason text,
-    added_by_discord_id text,
-    source_guild_id text,
-    timestamp timestamptz DEFAULT now(),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS public.discord_channels (
     id text PRIMARY KEY,
     name text NOT NULL,

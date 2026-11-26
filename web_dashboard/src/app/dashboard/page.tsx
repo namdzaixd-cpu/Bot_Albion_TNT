@@ -7,14 +7,13 @@ import SearchableSelect, { Option } from "@/components/SearchableSelect";
 import AIDashboard from "./ai/page";
 import LogsDashboard from "./logs/page";
 import CoreBankDashboard from "./corebank/page";
-import BlacklistDashboard from "./blacklist/page";
 import SiphonedDashboard from "./siphoned/page";
 import OverviewDashboard from "./OverviewDashboard";
 import GuildCheckPanel from "./GuildCheckPanel";
 import CommandPalette from "./CommandPalette";
 import {
   LayoutDashboard, Users, Shield,
-  Swords, Gem, AlertTriangle, Package, Bot, ChevronLeft, Power, CheckCircle2, XCircle, Settings2, Ban, Terminal, PanelLeftClose, PanelLeft
+  Swords, Gem, AlertTriangle, Package, Bot, ChevronLeft, Power, CheckCircle2, XCircle, Settings2, Terminal, PanelLeftClose, PanelLeft
 } from "lucide-react";
 
 const MODULES = [
@@ -23,7 +22,6 @@ const MODULES = [
   { id: 'guildcheck', name: 'GuildCheck System', icon: Shield },
   { id: 'massing', name: 'Massing / CTA', icon: Swords },
   { id: 'siphoned', name: 'Siphoned Energy', icon: Gem },
-  { id: 'blacklist', name: 'Global Blacklist', icon: Ban },
   { id: 'corebank', name: 'Quản lý Core-Bank', icon: Package },
   { id: 'ai', name: 'AI Assistant & TTS', icon: Bot },
   { id: 'logs', name: 'System Logs', icon: Terminal }
@@ -488,10 +486,6 @@ export default function Dashboard() {
           ) : activeModule === 'corebank' ? (
             <div className="animate-fade-in">
               <CoreBankDashboard />
-            </div>
-          ) : activeModule === 'blacklist' ? (
-            <div className="animate-fade-in">
-              <BlacklistDashboard />
             </div>
           ) : activeModule === 'siphoned' ? (
             <div className="animate-fade-in">

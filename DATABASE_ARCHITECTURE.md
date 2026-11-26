@@ -27,10 +27,9 @@ Không còn `core.database` forwarding shim hoặc GitHub JSON-sync startup stub
 | `user_economy`, `sp_metadata`, `sp_transactions` | Tổng điểm, watermark và lịch sử SP; commit atomic trong RPC. |
 | `user_activity` | LastSeen; flush lỗi giữ dirty để retry. |
 | `alo_tts_config` | Cấu hình TTS. Queue runtime được gắn channel/session nguồn. |
-| `json_storage` | Party/template, GuildCheck, translator mapping và heartbeat theo file-name key. |
+| `json_storage` | Party/template, GuildCheck và heartbeat theo file-name key. |
 | `discord_channels`, `discord_roles` | Danh mục Discord được Sync cập nhật. |
 | `system_logs` | Log bot; Overview/API logs đọc bảng này, không đọc bảng `logs` cũ. |
-| `blacklist` | `source_guild_id` tham chiếu guild; actor lấy từ session server-side. |
 | `ai_config`, `chat_history` | Contract lịch sử còn dùng bởi dashboard/helper; chatbot chạy repo riêng. Không tự chuyển dữ liệu giữa hai project. |
 
 Không tạo `logs` hoặc `siphoned_energy` rỗng để làm query cũ hết lỗi: consumers dùng bảng producer thật.

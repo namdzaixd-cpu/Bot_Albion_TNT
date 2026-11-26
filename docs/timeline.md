@@ -157,22 +157,41 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-11-27: Xóa bỏ hoàn toàn Blacklist và Update Translator (Phương án 3)
+- **Mục tiêu:** Loại bỏ toàn bộ chức năng, lệnh Discord, UI/API Web Dashboard, unit test, tài liệu và cấu trúc DB Supabase của 2 bộ lệnh **Blacklist** (`/blacklist add|remove|view`) và **Update Translator** (`/utconfig`, `/utstatus`).
+- **Thay đổi chính:**
+  - **Bot Discord (`bot/`)**:
+    - Xóa `bot/cogs/blacklist.py` và `bot/cogs/update_translator.py`.
+    - Gỡ `"cogs.update_translator"` khỏi `EXTENSIONS` trong `bot/main.py`.
+    - Cập nhật `bot/cogs/about.py` (`/aboutme`) và `bot/core/templates/index.html` (xóa tab filter & bảng lệnh Update Translator).
+    - Gỡ 3 unit test Update Translator trong `bot/tests/test_discord_workflows.py`.
+  - **Web Dashboard (`web_dashboard/`)**:
+    - Xóa `web_dashboard/src/app/api/blacklist/route.ts` và `web_dashboard/src/app/dashboard/blacklist/page.tsx`.
+    - Cập nhật `dashboard/page.tsx`, `CommandPalette.tsx`, `OverviewDashboard.tsx`, `api/overview/route.ts`, và `src/app/page.tsx` để gỡ hoàn toàn UI, menu và thống kê `blacklist_count`.
+  - **Database & Migrations (`scripts/` + Supabase)**:
+    - Tạo và thực thi `scripts/migrations/20261127_drop_blacklist_and_translator.sql`: cập nhật RPC `public.dashboard_overview_metrics(p_guild_id text)` bỏ `blacklist_count`, `DROP TABLE IF EXISTS public.blacklist CASCADE`, và xóa key cũ (`tnc_updatetranslator_v1.json`, `tnc_blacklist_v1.json`) trong `json_storage`.
+    - Cập nhật `scripts/schema.sql`, `scripts/migrations/20261004_baseline.sql`, `scripts/migrations/20261004_z_dashboard_metrics.sql`, `scripts/migration_security.sql`, `scripts/migrate_remaining_json.py`.
+  - **Tài liệu & Artifacts**:
+    - Cập nhật `README.md`, `DATABASE_ARCHITECTURE.md`, lưu artifacts tại `docs/tasks/2026-11-27_remove_blacklist_translator/`.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot đang hoạt động với cấu trúc Discord.py gồm các Cogs: `about`, `alo_tts`, `blacklist`, `corebank`, `guildcheck`, `lastseen`, `massing`, `onboarding`, `siphoned`, `sync`, `update_translator`.
-- Dữ liệu lưu trữ qua Supabase (`bot/core/storage.py`).
-- Hệ thống Massing đã hoàn thiện: hỗ trợ cả party PVP/PVE thông thường, đội hình **CTA ZvZ 19 slot**, xem **Build Guide** trang bị tự động và quản lý/lưu **Template** ổn định qua các nút bấm tương tác.
-- Đã test pass toàn bộ 68 unit tests trong `pytest bot/tests` và `python -m py_compile`.
+- Bot chính chạy với các Cogs: `about`, `alo_tts`, `corebank`, `guildcheck`, `lastseen`, `massing`, `onboarding`, `siphoned`, `sync` (đã loại bỏ `blacklist` và `update_translator`).
+- Dữ liệu lưu trữ qua Supabase (`bot/core/storage.py` và các bảng chuyên biệt); bảng `public.blacklist` đã được gỡ khỏi schema và DB production.
+- Web Dashboard (`web_dashboard/`) đã đồng bộ loại bỏ module Global Blacklist và `blacklist_count`.
+- Đã kiểm tra `python -m compileall -q bot`, `pytest bot/tests -v` (64 passed, 1 skipped), TypeScript/ESLint/Next.js build và xác minh DB migration trên Supabase.
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- Kiểm tra tính năng Massing & Template trên Render Production.
-- Sẵn sàng tiếp tục phát triển các tính năng quản lý guild hoặc mở rộng theo yêu cầu tiếp theo của user.
+- Đẩy code lên GitHub để Render (bot) tự sync slash commands mới (gỡ `/utconfig`, `/utstatus` trên Discord) và Vercel (web dashboard) tự deploy bản UI mới.
+- Sẵn sàng phát triển hoặc tối ưu các tính năng quản lý guild tiếp theo theo yêu cầu.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
-- Khi chạy kiểm tra cú pháp: Dùng `python -m py_compile bot/cogs/*.py` và `pytest bot/tests`.
+- Khi kiểm tra Python: dùng `python -m compileall -q bot` và `python -m pytest bot/tests -v`.
+- Khi kiểm tra Web Dashboard: dùng `npx tsc --noEmit`, `npm run lint`, `npm run build` trong `web_dashboard/`.
 - **TUYỆT ĐỐI KHÔNG** khởi động bot thật ở local (`python bot/main.py`) vì bot đang chạy 24/7 trên Render.
-- Đọc/ghi dữ liệu luôn thông qua `load_json()` / `save_json()` trong `bot/core/storage.py`.
 - Tuân thủ quy trình làm việc (bàn thiết kế -> chốt -> plan -> chốt -> code) và SBI Compliance Policy.
 
 

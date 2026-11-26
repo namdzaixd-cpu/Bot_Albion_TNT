@@ -92,7 +92,6 @@ export async function GET() {
           members: memberCount,
           members_live: memberCount !== null,
           corebank_total: readCount('corebank_total'),
-          blacklist_count: readCount('blacklist_count'),
           ai_today: readCount('ai_today'),
         },
         modules,

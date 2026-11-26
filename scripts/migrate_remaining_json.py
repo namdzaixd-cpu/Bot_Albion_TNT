@@ -18,7 +18,6 @@ REMAINING_FILES = (
     "tnc_coreconfig_v1.json",
     "tnc_core_credited_v1.json",
     "tnc_library_v1.json",
-    "tnc_blacklist_v1.json",
 )
 
 

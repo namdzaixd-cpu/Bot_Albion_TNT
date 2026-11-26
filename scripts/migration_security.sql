@@ -6,7 +6,7 @@ BEGIN
     FOREACH table_name IN ARRAY ARRAY[
         'guild_config', 'ai_config', 'user_activity', 'user_economy',
         'sp_metadata', 'sp_transactions', 'alo_tts_config', 'json_storage',
-        'corebank_config', 'core_credited', 'blacklist', 'discord_channels',
+        'corebank_config', 'core_credited', 'discord_channels',
         'discord_roles', 'system_logs', 'chat_history'
     ] LOOP
         EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);

@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, LayoutDashboard, Users, Shield, Gem, Ban, Bot, Terminal } from "lucide-react";
+import { Search, LayoutDashboard, Users, Shield, Gem, Bot, Terminal } from "lucide-react";
 
 const ITEMS = [
   { id: "overview", name: "Tổng quan", icon: LayoutDashboard },
   { id: "onboarding", name: "Recruiter (Onboarding)", icon: Users },
   { id: "guildcheck", name: "GuildCheck System", icon: Shield },
   { id: "corebank", name: "Quản lý Core-Bank", icon: Gem },
-  { id: "blacklist", name: "Global Blacklist", icon: Ban },
   { id: "ai", name: "AI Assistant & TTS", icon: Bot },
   { id: "logs", name: "System Logs", icon: Terminal },
 ];

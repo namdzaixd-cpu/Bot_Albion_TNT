@@ -6,7 +6,6 @@ SET search_path = public
 AS $$
 DECLARE
     corebank_total bigint;
-    blacklist_count bigint;
     ai_today bigint;
     siphoned_count bigint;
 BEGIN
@@ -23,11 +22,6 @@ BEGIN
        AND status IN ('credited', 'reverting');
 
     SELECT COUNT(*)
-      INTO blacklist_count
-      FROM public.blacklist
-     WHERE source_guild_id = p_guild_id;
-
-    SELECT COUNT(*)
       INTO ai_today
       FROM public.system_logs
      WHERE guild_id = p_guild_id
@@ -40,7 +34,6 @@ BEGIN
 
     RETURN jsonb_build_object(
         'corebank_total', corebank_total,
-        'blacklist_count', blacklist_count,
         'ai_today', ai_today,
         'siphoned_count', siphoned_count
     );

@@ -1,25 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Link from "next/link";
-
-interface BlacklistEntry {
-  discord_id: string;
-  ingame_name: string;
-  ingame_id: string;
-  reason: string;
-  added_by_discord_id: string;
-  timestamp: string;
-  source_guild_id: string;
-}
 
 const FEATURES = [
   { 
     title: "👋 Onboarding (Recuibot)", 
     desc: "Tự động tính Fame qua API, duyệt đơn thành viên mới.", 
     icon: "👋",
-    details: "Cơ chế hoạt động chi tiết: Hệ thống cung cấp luồng phỏng vấn tự động.\n1. Thành viên mới nộp ảnh chỉ số Ingame. Bot lập tức gọi API Albion tính tổng Fame (PvE, PvP, Crafting) và quét Blacklist.\n2. Bot gửi mẫu hướng dẫn tự động yêu cầu người chơi đọc nội quy, và đổi tên Discord theo đúng chuẩn Form: '[TNC] Tên_Ingame Năm_Sinh'.\n3. Yêu cầu ứng viên nộp đơn (Apply) trực tiếp vào guild 'The Northern Constellations' trong game.\n4. Sau khi Officer xác nhận duyệt đơn ingame, thành viên ping Officer để được cấp Role chính thức trên Discord. Quy trình khép kín, an toàn tuyệt đối!",
+    details: "Cơ chế hoạt động chi tiết: Hệ thống cung cấp luồng phỏng vấn tự động.\n1. Thành viên mới nộp ảnh chỉ số Ingame. Bot lập tức gọi API Albion tính tổng Fame (PvE, PvP, Crafting).\n2. Bot gửi mẫu hướng dẫn tự động yêu cầu người chơi đọc nội quy, và đổi tên Discord theo đúng chuẩn Form: '[TNC] Tên_Ingame Năm_Sinh'.\n3. Yêu cầu ứng viên nộp đơn (Apply) trực tiếp vào guild 'The Northern Constellations' trong game.\n4. Sau khi Officer xác nhận duyệt đơn ingame, thành viên ping Officer để được cấp Role chính thức trên Discord. Quy trình khép kín, an toàn tuyệt đối!",
     commands: [
       { cmd: "/recuibot setup_channels", desc: "Cấu hình ID kênh nội quy, guild-chat và hỏi đáp." },
       { cmd: "/recuibot set_apply_channel", desc: "Định cấu hình kênh nộp đơn." },
@@ -63,13 +53,6 @@ const FEATURES = [
     ]
   },
   { 
-    title: "🚨 Global Blacklist", 
-    desc: "Cơ sở dữ liệu danh sách đen liên minh, cảnh báo ngay khi nộp đơn.", 
-    icon: "🚨",
-    details: "Danh sách đen được quản lý qua dashboard và dùng để cảnh báo trong luồng Onboarding. Bản bot hiện đang nạp không đăng ký nhóm slash /blacklist; đăng nhập dashboard để tra cứu, admin quản lý các record.",
-    commands: []
-  },
-  { 
     title: "📦 Quản lý Core-Bank", 
     desc: "Nộp Core/Vortex tích điểm tự động.", 
     icon: "📦",
@@ -95,56 +78,9 @@ const FEATURES = [
 ];
 
 export default function Home() {
-  const [entries, setEntries] = useState<BlacklistEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("home");
   const [selectedFeature, setSelectedFeature] = useState<any>(null);
-  const { data: session, status } = useSession();
-
-  useEffect(() => {
-    let active = true;
-    if (status === "loading") {
-      setLoading(true);
-      return () => { active = false; };
-    }
-    if (status !== "authenticated") {
-      setEntries([]);
-      setError("Đăng nhập Discord để xem danh sách đen.");
-      setLoading(false);
-      return () => { active = false; };
-    }
-
-    setLoading(true);
-    setError("");
-    const fetchBlacklist = async () => {
-      try {
-        const response = await fetch('/api/blacklist', { cache: 'no-store' });
-        if (!response.ok) {
-          throw new Error(response.status === 401
-            ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."
-            : "Không thể tải danh sách đen từ dashboard.");
-        }
-        const data: unknown = await response.json();
-        if (!Array.isArray(data)) throw new Error("Dữ liệu danh sách đen không hợp lệ.");
-        if (active) setEntries(data);
-      } catch (error: unknown) {
-        if (active) {
-          setError(error instanceof Error ? error.message : "Không thể tải danh sách đen.");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    fetchBlacklist();
-    return () => { active = false; };
-  }, [status]);
-
-  const filteredEntries = entries.filter((entry) =>
-    entry.ingame_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    entry.discord_id.includes(searchTerm)
-  );
+  const { data: session } = useSession();
 
   return (
     <div className="min-h-screen">
@@ -162,7 +98,6 @@ export default function Home() {
               {[
                 { id: 'home', label: 'Giới Thiệu' },
                 { id: 'guide', label: 'Hướng Dẫn Cài Đặt' },
-                { id: 'blacklist', label: 'Global Blacklist' },
                 { id: 'credits', label: 'Đội Ngũ Tác Giả' },
               ].map((tab) => (
                 <button 
@@ -210,7 +145,7 @@ export default function Home() {
                 </span>
               </h1>
               <p className="text-lg md:text-xl text-text-muted max-w-2xl mx-auto leading-relaxed">
-                TNC Bot là giải pháp toàn diện giúp các Officer tự động hóa quy trình quản lý thành viên, tổ chức Massing, theo dõi Siphoned Energy và cảnh báo Scammer liên minh.
+                TNC Bot là giải pháp toàn diện giúp các Officer tự động hóa quy trình quản lý thành viên, tổ chức Massing, theo dõi Siphoned Energy và Core-Bank.
               </p>
               <div className="flex justify-center gap-4 pt-4">
                 <Link href="/dashboard" className="bg-primary hover:bg-indigo-500 text-white px-8 py-3 rounded-full font-semibold transition-all shadow-[0_0_20px_rgba(99,102,241,0.4)] hover:shadow-[0_0_30px_rgba(99,102,241,0.6)] hover:-translate-y-1 block">
@@ -237,8 +172,8 @@ export default function Home() {
                   <span className="text-sm text-text-muted uppercase tracking-wider font-semibold relative z-10">Tích Hợp Sẵn</span>
                 </div>
                 <div className="flex flex-col items-center p-4">
-                  <span className="text-4xl font-extrabold text-white mb-2 tracking-tighter">500+</span>
-                  <span className="text-sm text-text-muted uppercase tracking-wider font-semibold">Scammer Bị Chặn</span>
+                  <span className="text-4xl font-extrabold text-white mb-2 tracking-tighter">Real-time</span>
+                  <span className="text-sm text-text-muted uppercase tracking-wider font-semibold">Đồng Bộ Supabase</span>
                 </div>
               </div>
             </div>
@@ -283,90 +218,6 @@ export default function Home() {
               </div>
             </div>
 
-          </div>
-        ) : activeTab === "blacklist" ? (
-          <div className="animate-fade-in">
-            <div className="flex flex-col md:flex-row items-center justify-between mb-12">
-              <div>
-                <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
-                  Global Blacklist
-                </h1>
-                <p className="mt-2 text-text-muted">
-                  Hệ thống cơ sở dữ liệu danh sách đen tự động đồng bộ từ Discord
-                </p>
-              </div>
-              <div className="mt-4 md:mt-0 relative w-full md:w-96">
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm theo Tên Ingame hoặc Discord ID..."
-                  className="w-full glass-panel text-text-main placeholder-text-muted rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary transition-all duration-300"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {loading ? (
-              <div className="flex justify-center items-center h-64">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-              </div>
-            ) : error ? (
-              <div className="glass-panel p-6 rounded-2xl border-red-900/50 text-center">
-                <p className="text-red-400 font-semibold mb-2">⚠️ Đã xảy ra lỗi</p>
-                <p className="text-text-muted">{error}</p>
-                <p className="text-sm mt-4 text-text-muted">Dữ liệu được tải từ API cùng website sau khi đăng nhập.</p>
-                {(status !== "authenticated" || error.startsWith("Phiên đăng nhập")) && (
-                  <button onClick={() => signIn("discord")} className="mt-4 bg-[#5865F2] hover:bg-[#4752C4] text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-                    Đăng nhập lại bằng Discord
-                  </button>
-                )}
-              </div>
-            ) : filteredEntries.length === 0 ? (
-              <div className="glass-panel p-12 rounded-2xl text-center border-border">
-                <p className="text-xl text-text-muted mb-4">Chưa có ai bị đưa vào danh sách đen.</p>
-                <p className="text-sm text-text-muted">Dùng lệnh <code className="bg-surface px-2 py-1 rounded text-primary">/blacklist add</code> trên Discord để thêm Scammer đầu tiên!</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredEntries.map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className="glass-panel rounded-2xl p-6 transition-all duration-300 hover:scale-[1.02] hover:-translate-y-1 hover:border-primary-glow group"
-                  >
-                    <div className="flex items-start justify-between mb-4">
-                      <div>
-                        <h3 className="text-xl font-bold text-white group-hover:text-primary transition-colors">
-                          {entry.ingame_name}
-                        </h3>
-                        <p className="text-xs text-text-muted mt-1 break-all">ID: {entry.ingame_id || "N/A"}</p>
-                      </div>
-                      <span className="bg-red-500/10 text-red-400 text-xs font-medium px-2.5 py-1 rounded-full border border-red-500/20">
-                        SCAMMER
-                      </span>
-                    </div>
-                    
-                    <div className="space-y-3 mt-6">
-                      <div className="flex flex-col">
-                        <span className="text-xs text-text-muted uppercase tracking-wider">Discord ID</span>
-                        <span className="font-mono text-sm">{entry.discord_id}</span>
-                      </div>
-                      
-                      <div className="flex flex-col">
-                        <span className="text-xs text-text-muted uppercase tracking-wider">Lý do Blacklist</span>
-                        <p className="text-sm text-gray-300 leading-relaxed mt-1 line-clamp-3">
-                          {entry.reason}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div className="mt-6 pt-4 border-t border-border flex justify-between items-center text-xs text-text-muted">
-                      <span>By: {entry.added_by_discord_id}</span>
-                      <span>{new Date(entry.timestamp).toLocaleDateString("vi-VN")}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         ) : activeTab === "guide" ? (
           <div className="animate-fade-in py-12 max-w-4xl mx-auto">

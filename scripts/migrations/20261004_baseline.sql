@@ -13,7 +13,7 @@ BEGIN
     FOREACH table_name IN ARRAY ARRAY[
         'guild_config', 'ai_config', 'user_activity', 'user_economy',
         'sp_metadata', 'sp_transactions', 'alo_tts_config', 'json_storage',
-        'corebank_config', 'core_credited', 'blacklist',
+        'corebank_config', 'core_credited',
         'discord_channels', 'discord_roles', 'chat_history'
     ] LOOP
         EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now()', table_name);
@@ -44,7 +44,6 @@ BEGIN
         SELECT * FROM (VALUES
             ('core_credited', 'guild_id', 'fk_core_guild', 'SET NULL'),
             ('sp_transactions', 'guild_id', 'fk_sp_guild', 'SET NULL'),
-            ('blacklist', 'source_guild_id', 'fk_blacklist_guild', 'SET NULL'),
             ('discord_channels', 'guild_id', 'fk_chan_guild', 'CASCADE'),
             ('discord_roles', 'guild_id', 'fk_role_guild', 'CASCADE'),
             ('system_logs', 'guild_id', 'fk_log_guild', 'SET NULL')
@@ -64,9 +63,6 @@ BEGIN
 END;
 $$;
 
-CREATE INDEX IF NOT EXISTS idx_blacklist_discord ON public.blacklist(discord_id);
-CREATE INDEX IF NOT EXISTS idx_blacklist_ingame ON public.blacklist(ingame_id);
-CREATE INDEX IF NOT EXISTS idx_blacklist_guild ON public.blacklist(source_guild_id);
 CREATE INDEX IF NOT EXISTS idx_core_guild ON public.core_credited(guild_id);
 CREATE INDEX IF NOT EXISTS idx_sp_player ON public.sp_transactions(player_name);
 CREATE INDEX IF NOT EXISTS idx_sp_inserted ON public.sp_transactions(inserted_at DESC);

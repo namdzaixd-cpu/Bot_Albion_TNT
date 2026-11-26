@@ -30,7 +30,6 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **GuildCheck** | `/guildconfig`, `/guildcheck`, `/guildmembers`, `/guildaudit`, `/newmembers [days]` | Cấu hình guild, tra cứu thành viên in-game, hiển thị bảng phân trang thành viên guild & fame, đối soát nhân sự In-game vs Discord, `/newmembers` lọc thành viên mới vào guild qua Discord API (0đ) |
 | **Alo (TTS)** | `/alojoin`, `/aloleave`, `/alonametoggle`, `/alo`, `/aloconfig`, `/alomute`, `/alounmute` | Đọc tin nhắn text thành giọng nói (gTTS) vào voice channel, tự rejoin khi rớt mạng |
 | **Core-Bank** | `/coresetup`, `/coreadd`, `/coreremove`, `/coreautoreact`, `/corelist` | Tự động thả emoji reaction lên ảnh core nộp vào kênh, quy đổi ra giá trị silver |
-| **Update Translator** | `/utconfig`, `/utstatus` | Tự tạo thread cho mỗi tin mới trong kênh `#update`, AI đặt tiêu đề + dịch sang tiếng Việt (Gemini), react 🇻🇳 để dịch lại tin cũ |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
 
 Phân quyền dựa theo **tên role Discord**: `officer`, `guild master`, `admin`, `phó hội`, `chủ hội`.
@@ -75,7 +74,7 @@ Biến môi trường backend (xem [.env.example](.env.example)):
 | `SUPABASE_SERVICE_ROLE_KEY` | Key backend; không đưa ra browser |
 | `WEBHOOK_SECRET` | Secret server-side giống dashboard để xác thực reload |
 | `DATABASE_URL` / `DIRECT_URL` | Kết nối PostgreSQL cho migration; không log password |
-| `GEMINI_API_KEY` | API key cho Update Translator; AI chatbot nằm ở repo riêng |
+| `GEMINI_API_KEY` | API key dự phòng / script test; AI chatbot nằm ở repo riêng |
 
 Bot expose Flask server tại `http://localhost:5000` (Online: [bot-albion-tnc.onrender.com](https://bot-albion-tnc.onrender.com/)):
 - `GET /` — Trang giới thiệu; HTTP service sống không chứng minh Discord gateway ready
