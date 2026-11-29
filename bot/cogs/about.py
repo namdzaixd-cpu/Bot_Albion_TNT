@@ -78,6 +78,12 @@ FEATURE_FIELDS = [
         "`/recuibot toggle` (bật/tắt tính năng Onboarding — Officer)\n"
         "`/recuibot list` (xem cấu hình & đơn chờ duyệt — Officer)",
     ),
+    (
+        "🐺 Ma Sói (Werewolf)",
+        "`/masoi tao` (mở sảnh Ma Sói 5–16 người trong Thread riêng, thao tác Ephemeral)\n"
+        "`/masoi luatchoi` (xem luật chơi & 6 vai trò)\n"
+        "`/masoi dung` (dừng ván đang chạy — Chủ phòng / Officer)",
+    ),
 ]
 
 
