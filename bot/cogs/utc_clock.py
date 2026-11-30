@@ -15,7 +15,7 @@ from core.storage import load_json_async, save_json_async
 logger = logging.getLogger("bot.utc_clock")
 
 CONFIG_FILE = os.path.join(STORAGE_DIR, "tnc_utc_clock_v1.json")
-MAINTENANCE_HOUR_UTC = 10
+MAINTENANCE_HOUR_UTC = 23  # Albion Asia (23:00 UTC = 06:00 VN)
 
 
 def _default_config() -> dict:
@@ -27,7 +27,7 @@ def _default_config() -> dict:
 
 
 def next_maintenance_timestamp(now: datetime) -> int:
-    """Tính Unix timestamp của mốc Maintenance 10:00 UTC tiếp theo."""
+    """Tính Unix timestamp của mốc bảo trì Asia 23:00 UTC tiếp theo."""
     utc_now = now.astimezone(timezone.utc)
     target = utc_now.replace(hour=MAINTENANCE_HOUR_UTC, minute=0, second=0, microsecond=0)
     if utc_now >= target:
@@ -44,26 +44,13 @@ def build_clock_embed(now: datetime) -> discord.Embed:
     utc_now = now.astimezone(timezone.utc)
     maint_ts = next_maintenance_timestamp(utc_now)
     embed = discord.Embed(
-        title="🕒 ĐỒNG HỒ ALBION (UTC)",
+        description=(
+            f"# 🕒 UTC : {utc_now:%H:%M}\n"
+            f"📅 `{utc_now:%d/%m/%Y}` • Đếm ngược giờ bảo trì: <t:{maint_ts}:R>"
+        ),
         color=0x3498DB,
-        timestamp=utc_now,
     )
-    embed.add_field(
-        name="Giờ UTC hiện tại",
-        value=f"**`{utc_now:%H:%M} UTC`**",
-        inline=True,
-    )
-    embed.add_field(
-        name="Ngày UTC",
-        value=f"`{utc_now:%d/%m/%Y}`",
-        inline=True,
-    )
-    embed.add_field(
-        name="Maintenance (10:00 UTC)",
-        value=f"<t:{maint_ts}:R>",
-        inline=False,
-    )
-    embed.set_footer(text="Cập nhật tự động mỗi phút • 0 Audit Log")
+    embed.set_footer(text="Cập nhật mỗi phút • 0 Audit Log")
     return embed
 
 

@@ -6,16 +6,16 @@ from unittest import mock
 import cogs.utc_clock as utc_clock
 
 
-def test_next_maintenance_timestamp_before_and_after_10_utc():
-    before = datetime(2026, 11, 30, 9, 59, 0, tzinfo=timezone.utc)
-    expected_today = int(datetime(2026, 11, 30, 10, 0, 0, tzinfo=timezone.utc).timestamp())
+def test_next_maintenance_timestamp_before_and_after_23_utc():
+    before = datetime(2026, 11, 30, 22, 59, 0, tzinfo=timezone.utc)
+    expected_today = int(datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc).timestamp())
     assert utc_clock.next_maintenance_timestamp(before) == expected_today
 
-    exact = datetime(2026, 11, 30, 10, 0, 0, tzinfo=timezone.utc)
-    expected_tomorrow = int(datetime(2026, 12, 1, 10, 0, 0, tzinfo=timezone.utc).timestamp())
+    exact = datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc)
+    expected_tomorrow = int(datetime(2026, 12, 1, 23, 0, 0, tzinfo=timezone.utc).timestamp())
     assert utc_clock.next_maintenance_timestamp(exact) == expected_tomorrow
 
-    after = datetime(2026, 11, 30, 15, 30, 0, tzinfo=timezone.utc)
+    after = datetime(2026, 11, 30, 23, 30, 0, tzinfo=timezone.utc)
     assert utc_clock.next_maintenance_timestamp(after) == expected_tomorrow
 
 
@@ -24,11 +24,11 @@ def test_format_presence_and_clock_embed():
     assert utc_clock.format_presence_text(now) == "🕒 03:25 UTC"
 
     embed = utc_clock.build_clock_embed(now)
-    assert "UTC" in embed.title
-    field_values = "\n".join(f.value for f in embed.fields)
-    assert "03:25 UTC" in field_values
-    assert "30/11/2026" in field_values
-    assert "<t:" in field_values and ":R>" in field_values
+    assert embed.description is not None
+    assert "# 🕒 UTC : 03:25" in embed.description
+    assert "30/11/2026" in embed.description
+    assert "Đếm ngược giờ bảo trì" in embed.description
+    assert "<t:" in embed.description and ":R>" in embed.description
 
 
 def test_tick_once_updates_presence_and_panel_once_per_minute():
