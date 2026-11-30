@@ -23,10 +23,11 @@ MAX_CHUNK_LEN = 1900
 MAX_THREAD_NAME_LEN = 95
 MAX_TRACKED_THREADS = 500
 
-GEMINI_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    "gemini-2.0-flash:generateContent"
-)
+GEMINI_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+]
 
 MSG_LINK_RE = re.compile(
     r"(?:https?://(?:canary\.|ptb\.)?discord(?:app)?\.com/channels/\d+/(?P<channel_id>\d+)/(?P<message_id>\d+))"
@@ -175,7 +176,7 @@ def parse_message_reference(raw: str) -> tuple[Optional[int], Optional[int]]:
 
 
 async def call_gemini_translate(source_text: str) -> Optional[str]:
-    """Gọi Gemini 2.0 Flash REST API để dịch thông báo. Trả None nếu thiếu key hoặc lỗi (CI-safe)."""
+    """Gọi Gemini REST API để dịch thông báo (hỗ trợ tự động fallback giữa các model hiện đại)."""
     api_key = os.getenv("GEMINI_API_KEY", "") or GEMINI_API_KEY
     if not api_key:
         logger.warning("Thiếu GEMINI_API_KEY — bỏ qua dịch thông báo SBI.")
@@ -185,29 +186,41 @@ async def call_gemini_translate(source_text: str) -> Optional[str]:
         "contents": [{"parts": [{"text": build_translation_prompt(source_text)}]}],
         "generationConfig": {"temperature": 0.25, "maxOutputTokens": 4096},
     }
-    url = f"{GEMINI_URL}?key={api_key}"
+
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(
-                url,
-                json=payload,
-                headers={"Content-Type": "application/json"},
-                timeout=aiohttp.ClientTimeout(total=60),
-            ) as resp:
-                if resp.status != 200:
-                    err_body = await resp.text()
-                    logger.error("Gemini HTTP %s: %s", resp.status, err_body[:200])
-                    return None
-                data = await resp.json()
-        candidates = data.get("candidates") or []
-        if not candidates:
-            return None
-        parts = candidates[0].get("content", {}).get("parts") or []
-        text = "".join(p.get("text", "") for p in parts).strip()
-        return text or None
+            for model in GEMINI_MODELS:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                try:
+                    async with session.post(
+                        url,
+                        json=payload,
+                        headers={"Content-Type": "application/json"},
+                        timeout=aiohttp.ClientTimeout(total=45),
+                    ) as resp:
+                        if resp.status == 200:
+                            data = await resp.json()
+                            candidates = data.get("candidates") or []
+                            if candidates:
+                                parts = candidates[0].get("content", {}).get("parts") or []
+                                text = "".join(p.get("text", "") for p in parts).strip()
+                                if text:
+                                    return text
+                        else:
+                            err_body = await resp.text()
+                            logger.warning(
+                                "Gemini model %s HTTP %s: %s — thử model tiếp theo...",
+                                model,
+                                resp.status,
+                                err_body[:150],
+                            )
+                except (asyncio.TimeoutError, aiohttp.ClientError) as sub_err:
+                    logger.warning("Gemini model %s lỗi: %s — thử model tiếp theo...", model, sub_err)
     except Exception as exc:  # noqa: BLE001 — CI-safe, không crash bot
         logger.error("Lỗi gọi Gemini API: %s", exc)
         return None
+
+    return None
 
 
 class SBIAnnouncementsCog(commands.Cog):
