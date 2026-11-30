@@ -251,3 +251,79 @@ def test_sbi_config_command_requires_officer_and_updates_channels():
         inter_ok.edit_original_response.assert_awaited_once()
 
     asyncio.run(run())
+
+
+def test_mask_key():
+    assert sbi.mask_key(None) == "None"
+    assert sbi.mask_key("") == "None"
+    assert sbi.mask_key("short") == "******"
+    assert sbi.mask_key("FAKE_KEY_FOR_TESTING_1234567890") == "`FAKE_KE...7890`"
+
+
+def test_sbi_config_sets_and_clears_gemini_key():
+    async def run():
+        stored = sbi._default_config()
+        bot = mock.Mock()
+        cog = sbi.SBIAnnouncementsCog(bot)
+
+        inter = mock.Mock()
+        inter.user = SimpleNamespace(id=2)
+        inter.response = mock.Mock(defer=mock.AsyncMock())
+        inter.edit_original_response = mock.AsyncMock()
+
+        async def fake_load(path, default_factory):
+            return dict(stored)
+
+        async def fake_save(data, path):
+            stored.clear()
+            stored.update(data)
+
+        with (
+            mock.patch.object(sbi, "is_officer", return_value=True),
+            mock.patch.object(sbi, "load_json_async", side_effect=fake_load),
+            mock.patch.object(sbi, "save_json_async", side_effect=fake_save),
+        ):
+            # 1. Đặt key mới
+            await cog.sbi_config_cmd.callback(
+                cog, inter, gemini_key="FAKE_KEY_FOR_TESTING_1234567890"
+            )
+            assert stored["gemini_api_key"] == "FAKE_KEY_FOR_TESTING_1234567890"
+            msg = inter.edit_original_response.call_args.kwargs["content"]
+            assert "Đã lưu Gemini API Key mới" in msg
+            assert "FAKE_KE" in msg
+
+            # 2. Xóa key
+            await cog.sbi_config_cmd.callback(cog, inter, clear_gemini_key=True)
+            assert stored["gemini_api_key"] is None
+            msg_clear = inter.edit_original_response.call_args.kwargs["content"]
+            assert "Đã xóa Gemini API Key" in msg_clear
+
+    asyncio.run(run())
+
+
+def test_call_gemini_translate_uses_database_key_when_env_empty(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(sbi, "GEMINI_API_KEY", "")
+
+    async def run():
+        cfg = {"gemini_api_key": "AQ.TEST_KEY_FROM_DB_123456"}
+        with mock.patch("aiohttp.ClientSession.post") as mock_post:
+            mock_resp = mock.AsyncMock()
+            mock_resp.status = 200
+            mock_resp.json = mock.AsyncMock(
+                return_value={
+                    "candidates": [
+                        {"content": {"parts": [{"text": "TIÊU ĐỀ: 🇻🇳 Test\n\nNội dung dịch test."}]}}
+                    ]
+                }
+            )
+            mock_post.return_value.__aenter__.return_value = mock_resp
+
+            result = await sbi.call_gemini_translate("Test prompt", cfg=cfg)
+            assert result is not None
+            assert "Test" in result
+            called_url = mock_post.call_args.args[0]
+            assert "AQ.TEST_KEY_FROM_DB_123456" in called_url
+
+    asyncio.run(run())
+

@@ -194,12 +194,12 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
-## 📅 2026-11-30: Thêm Hệ thống Tự động Dịch Thông báo SBI Albion Online (Phương án 3)
-- **Mục tiêu:** Tự động lắng nghe tin nhắn từ 2 kênh thông báo SBI (`712542204002041866` và `1576868493675208844`), dùng Gemini 2.0 Flash dịch sang tiếng Việt (giữ nguyên các thuật ngữ đặc thù Albion bằng tiếng Anh), tự tạo Thread dưới tin gốc kèm bộ công cụ quản trị cho Officer.
+## 📅 2026-11-30: Thêm Hệ thống Tự động Dịch Thông báo SBI Albion Online (Phương án 3 + Cấu hình Key qua Discord)
+- **Mục tiêu:** Tự động lắng nghe tin nhắn từ 2 kênh thông báo SBI (`712542204002041866` và `1576868493675208844`), dùng Gemini 3.5 Flash Lite dịch sang tiếng Việt (giữ nguyên các thuật ngữ đặc thù Albion bằng tiếng Anh), tự tạo Thread dưới tin gốc kèm bộ công cụ quản trị cho Officer; hỗ trợ cấu hình `gemini_key` trực tiếp qua lệnh `/sbi_config` lưu vào Supabase mà không cần chạm vào Render.
 - **Thay đổi chính:**
-  - `bot/cogs/sbi_announcements.py`: Tạo cog `SBIAnnouncementsCog` hỗ trợ Crosspost/Webhook từ SBI, trích xuất cả `content` + `embeds`, chia đoạn thông minh `< 1900` ký tự, thả reaction `🇻🇳`, chống trùng lặp với `asyncio.Lock` + Supabase `tnc_sbi_translator_v1.json`; bổ sung Context Menu `Dịch sang tiếng Việt` và các lệnh `/sbi_dich_lai`, `/sbi_config`, `/sbi_status`.
+  - `bot/cogs/sbi_announcements.py`: Tạo cog `SBIAnnouncementsCog` hỗ trợ Crosspost/Webhook từ SBI, trích xuất cả `content` + `embeds`, chia đoạn thông minh `< 1900` ký tự, thả reaction `🇻🇳`, chống trùng lặp với `asyncio.Lock` + Supabase `tnc_sbi_translator_v1.json`; bổ sung Context Menu `Dịch sang tiếng Việt` và các lệnh `/sbi_dich_lai`, `/sbi_config` (hỗ trợ `gemini_key` & `clear_gemini_key`), `/sbi_status` (hiển thị nguồn key được che giấu an toàn).
   - `bot/main.py`, `bot/cogs/about.py`, `README.md`: Đăng ký `"cogs.sbi_announcements"` và cập nhật bảng tính năng.
-  - `bot/tests/test_sbi_announcements.py`, `docs/features/sbi_announcements.md`, `docs/tasks/2026-11-30_sbi_announcements/`: 9 unit tests (9/9 passed), tài liệu tính năng và lưu trữ bộ artifacts.
+  - `bot/tests/test_sbi_announcements.py`, `docs/features/sbi_announcements.md`, `docs/tasks/2026-11-30_sbi_announcements/`: 12 unit tests (12/12 passed), tài liệu tính năng và lưu trữ bộ artifacts.
 
 ---
 

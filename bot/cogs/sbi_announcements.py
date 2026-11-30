@@ -40,8 +40,19 @@ def _default_config() -> dict:
         "enabled": True,
         "channel_ids": list(DEFAULT_CHANNEL_IDS),
         "ping_role_id": None,
+        "gemini_api_key": None,
         "threads": {},
     }
+
+
+def mask_key(k: Optional[str]) -> str:
+    """Che giấu key để hiển thị an toàn trên giao diện."""
+    if not k:
+        return "None"
+    cleaned = str(k).strip()
+    if len(cleaned) < 12:
+        return "******"
+    return f"`{cleaned[:7]}...{cleaned[-4:]}`"
 
 
 def build_translation_prompt(source_text: str) -> str:
@@ -175,9 +186,13 @@ def parse_message_reference(raw: str) -> tuple[Optional[int], Optional[int]]:
     return int(m.group("channel_id")), int(m.group("message_id"))
 
 
-async def call_gemini_translate(source_text: str) -> Optional[str]:
-    """Gọi Gemini REST API để dịch thông báo (hỗ trợ tự động fallback giữa các model hiện đại)."""
-    api_key = os.getenv("GEMINI_API_KEY", "") or GEMINI_API_KEY
+async def call_gemini_translate(source_text: str, cfg: Optional[dict] = None) -> Optional[str]:
+    """Gọi Gemini REST API để dịch thông báo (hỗ trợ fallback model và fallback key từ Supabase)."""
+    api_key = (
+        os.getenv("GEMINI_API_KEY", "")
+        or (cfg.get("gemini_api_key") if isinstance(cfg, dict) else "")
+        or GEMINI_API_KEY
+    )
     if not api_key:
         logger.warning("Thiếu GEMINI_API_KEY — bỏ qua dịch thông báo SBI.")
         return None
@@ -315,7 +330,7 @@ class SBIAnnouncementsCog(commands.Cog):
             if not source_text:
                 return False, "❌ Tin nhắn không có nội dung văn bản hoặc Embed để dịch.", None
 
-            raw_result = await call_gemini_translate(source_text)
+            raw_result = await call_gemini_translate(source_text, cfg=cfg)
             if not raw_result:
                 return False, "⚠️ Không thể dịch (thiếu `GEMINI_API_KEY` hoặc lỗi kết nối Gemini).", None
 
@@ -467,13 +482,15 @@ class SBIAnnouncementsCog(commands.Cog):
 
     @app_commands.command(
         name="sbi_config",
-        description="Cấu hình kênh theo dõi thông báo SBI, role ping và bật/tắt (Officer)",
+        description="Cấu hình kênh theo dõi thông báo SBI, role ping, Gemini API Key và bật/tắt (Officer)",
     )
     @app_commands.describe(
         action="Thêm hoặc xóa kênh khỏi danh sách tự động dịch",
         channel="Kênh văn bản / Announcement cần thêm hoặc xóa",
         ping_role="Role sẽ được tag trong Thread bản dịch mới",
         clear_ping_role="Chọn True để tắt tag role",
+        gemini_key="Nhập Gemini API Key mới để lưu vào Database (không cần Render)",
+        clear_gemini_key="Chọn True để xóa Gemini API Key đã lưu trong Database",
         enable="Bật hoặc tắt tính năng tự động dịch",
     )
     @app_commands.choices(
@@ -493,14 +510,16 @@ class SBIAnnouncementsCog(commands.Cog):
         channel: Optional[discord.TextChannel] = None,
         ping_role: Optional[discord.Role] = None,
         clear_ping_role: Optional[bool] = None,
+        gemini_key: Optional[str] = None,
+        clear_gemini_key: Optional[bool] = None,
         enable: Optional[app_commands.Choice[str]] = None,
     ):
         if not is_officer(interaction.user):
             return await interaction.response.send_message("❌ Chỉ Officer mới có quyền cấu hình!", ephemeral=True)
 
-        if not any([action, channel, ping_role, clear_ping_role, enable]):
+        if not any([action, channel, ping_role, clear_ping_role, gemini_key, clear_gemini_key, enable]):
             return await interaction.response.send_message(
-                "Hãy chọn ít nhất 1 tùy chọn (`action` + `channel`, `ping_role`, `clear_ping_role`, hoặc `enable`).",
+                "Hãy chọn ít nhất 1 tùy chọn (`action` + `channel`, `ping_role`, `clear_ping_role`, `gemini_key`, `clear_gemini_key` hoặc `enable`).",
                 ephemeral=True,
             )
 
@@ -540,6 +559,14 @@ class SBIAnnouncementsCog(commands.Cog):
                     cfg["ping_role_id"] = ping_role.id
                     changes.append(f"🔔 Đã cài ping role: {ping_role.mention}.")
 
+                if clear_gemini_key:
+                    cfg["gemini_api_key"] = None
+                    changes.append("🗑️ Đã xóa Gemini API Key lưu trong Database.")
+                elif gemini_key:
+                    cleaned_key = gemini_key.strip()
+                    cfg["gemini_api_key"] = cleaned_key
+                    changes.append(f"🔑 Đã lưu Gemini API Key mới ({mask_key(cleaned_key)}) vào Database.")
+
                 if enable is not None:
                     cfg["enabled"] = enable.value == "on"
                     state = "BẬT ✅" if cfg["enabled"] else "TẮT ❌"
@@ -567,7 +594,15 @@ class SBIAnnouncementsCog(commands.Cog):
 
         ping_role_id = cfg.get("ping_role_id")
         role_text = f"<@&{ping_role_id}>" if ping_role_id else "Không ping"
-        has_key = bool(os.getenv("GEMINI_API_KEY", "") or GEMINI_API_KEY)
+
+        db_key = cfg.get("gemini_api_key")
+        env_key = os.getenv("GEMINI_API_KEY", "") or GEMINI_API_KEY
+        if env_key:
+            key_status = f"✅ Sẵn sàng (từ Render: {mask_key(env_key)})"
+        elif db_key:
+            key_status = f"✅ Sẵn sàng (từ Database: {mask_key(db_key)})"
+        else:
+            key_status = "❌ Thiếu key (dùng `/sbi_config gemini_key:...`)"
 
         embed = discord.Embed(
             title="📰 SBI Announcement Translator — Trạng thái",
@@ -579,11 +614,15 @@ class SBIAnnouncementsCog(commands.Cog):
             inline=True,
         )
         embed.add_field(
-            name="Gemini API Key",
-            value="✅ Sẵn sàng" if has_key else "❌ Thiếu GEMINI_API_KEY",
+            name="Role Ping",
+            value=role_text,
             inline=True,
         )
-        embed.add_field(name="Role Ping", value=role_text, inline=True)
+        embed.add_field(
+            name="Gemini API Key",
+            value=key_status,
+            inline=False,
+        )
         embed.add_field(
             name="Kênh đang theo dõi",
             value="\n".join(f"• {c}" for c in channel_mentions) if channel_mentions else "Chưa có kênh nào",
