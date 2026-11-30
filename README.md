@@ -31,6 +31,7 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **Alo (TTS)** | `/alojoin`, `/aloleave`, `/alonametoggle`, `/alo`, `/aloconfig`, `/alomute`, `/alounmute` | Đọc tin nhắn text thành giọng nói (gTTS) vào voice channel, tự rejoin khi rớt mạng |
 | **Core-Bank** | `/coresetup`, `/coreadd`, `/coreremove`, `/coreautoreact`, `/corelist` | Tự động thả emoji reaction lên ảnh core nộp vào kênh, quy đổi ra giá trị silver |
 | **UTC Clock** | `/utcclock panel`, `/utcclock remove`, `/utcclock presence`, `/utcclock status` | Đồng hồ giờ UTC thời gian thực trên Trạng thái Bot & bảng Embed chữ lớn tự sửa mỗi phút (0 Audit Log), đếm ngược giờ bảo trì Asia (23:00 UTC) |
+| **Objective Ping** | `/objping setup`, `/objping config`, `/objping status` | Bảng 13 nút báo Objective BZ (Node, Core, Vortex, Chest, Crystal Spider, Outpost, Castle Outpost) kèm đếm ngược, hỗ trợ 1 kênh Sticky hoặc tách 2 kênh, tự chuyển **Object đã mở** khi hết CD |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
 
 Phân quyền dựa theo **tên role Discord**: `officer`, `guild master`, `admin`, `phó hội`, `chủ hội`.

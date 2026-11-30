@@ -25,6 +25,7 @@ EXTENSIONS = [
     "cogs.onboarding",
     "cogs.sync",
     "cogs.utc_clock",
+    "cogs.objective_ping",
 ]
 
 

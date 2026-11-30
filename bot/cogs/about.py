@@ -86,6 +86,13 @@ FEATURE_FIELDS = [
         "`/utcclock presence` (bật/tắt đồng hồ trên Trạng thái Bot — Officer)\n"
         "`/utcclock status` (xem trạng thái đồng hồ)",
     ),
+    (
+        "🎯 Objective Ping",
+        "Bảng 13 nút báo Objective Black Zone kèm đếm ngược & tự đổi trạng thái **Object đã mở**\n"
+        "`/objping setup` (đặt bảng nút 1 kênh Sticky hoặc tách 2 kênh — Officer)\n"
+        "`/objping config` (đổi kênh ping / role tag — Officer)\n"
+        "`/objping status` (xem cấu hình hiện tại)",
+    ),
 ]
 
 
