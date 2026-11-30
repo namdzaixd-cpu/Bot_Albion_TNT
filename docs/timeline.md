@@ -176,17 +176,44 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-11-30: Thêm Đồng hồ UTC thời gian thực (0 Audit Log)
+- **Mục tiêu:** Hiển thị giờ UTC thời gian thực trên Discord ở cả cột thành viên bên phải (Custom Status của Bot) và bảng Embed tự sửa mỗi phút trong 1 kênh, không đổi tên kênh để tránh làm rác Audit Log server.
+- **Thay đổi chính:**
+  - `bot/cogs/utc_clock.py`: Tạo cog `UtcClockCog` với vòng lặp nền căn đầu phút `:00`, cập nhật Custom Status `🕒 HH:MM UTC` + `edit` bảng Embed hiển thị giờ/ngày UTC và đếm ngược Maintenance `10:00 UTC`; lưu cấu hình trên Supabase `json_storage` (`tnc_utc_clock_v1.json`); nhóm lệnh `/utcclock panel|remove|presence|status`.
+  - `bot/main.py`, `bot/cogs/about.py`, `README.md`: Đăng ký `"cogs.utc_clock"` và cập nhật danh sách lệnh.
+  - `bot/tests/test_utc_clock.py`, `docs/features/utc_clock.md`, `docs/tasks/2026-11-30_utc_clock/`: Bổ sung unit tests, tài liệu cơ chế và lưu trữ artifacts.
+
+---
+
+## 📅 2026-11-30: Thêm Hệ thống Objective Ping Black Zone (Phương án 1 + 2)
+- **Mục tiêu:** Cho phép thành viên bấm nút báo nhanh Objective BZ kèm thời gian đếm ngược, tự động đổi sang **🔓 Object đã mở** khi hết CD, hỗ trợ cả chế độ 1 kênh Sticky Panel và tách 2 kênh.
+- **Thay đổi chính:**
+  - `bot/cogs/objective_ping.py`: Tạo cog `ObjectivePingCog` với 13 nút BZ (gồm `Outpost` & `Castle Outpost`), `ObjectiveModal`, `ObjectiveAlertView` (`✅ Đã ăn` / `❌ Mất / Địch ăn`), vòng lặp `_expiry_loop` ngủ thông minh theo mốc `expires_at`, và nhóm lệnh `/objping setup|config|status`.
+  - `bot/main.py`, `bot/cogs/about.py`, `README.md`: Đăng ký `"cogs.objective_ping"` và cập nhật bảng lệnh.
+  - `bot/tests/test_objective_ping.py`, `docs/features/objective_ping.md`, `docs/tasks/2026-11-30_objective_ping/`: Unit tests, tài liệu và artifacts.
+
+---
+
+## 📅 2026-11-30: Thêm Hệ thống Tự động Dịch Thông báo SBI Albion Online (Phương án 3)
+- **Mục tiêu:** Tự động lắng nghe tin nhắn từ 2 kênh thông báo SBI (`712542204002041866` và `1576868493675208844`), dùng Gemini 2.0 Flash dịch sang tiếng Việt (giữ nguyên các thuật ngữ đặc thù Albion bằng tiếng Anh), tự tạo Thread dưới tin gốc kèm bộ công cụ quản trị cho Officer.
+- **Thay đổi chính:**
+  - `bot/cogs/sbi_announcements.py`: Tạo cog `SBIAnnouncementsCog` hỗ trợ Crosspost/Webhook từ SBI, trích xuất cả `content` + `embeds`, chia đoạn thông minh `< 1900` ký tự, thả reaction `🇻🇳`, chống trùng lặp với `asyncio.Lock` + Supabase `tnc_sbi_translator_v1.json`; bổ sung Context Menu `Dịch sang tiếng Việt` và các lệnh `/sbi_dich_lai`, `/sbi_config`, `/sbi_status`.
+  - `bot/main.py`, `bot/cogs/about.py`, `README.md`: Đăng ký `"cogs.sbi_announcements"` và cập nhật bảng tính năng.
+  - `bot/tests/test_sbi_announcements.py`, `docs/features/sbi_announcements.md`, `docs/tasks/2026-11-30_sbi_announcements/`: 9 unit tests (9/9 passed), tài liệu tính năng và lưu trữ bộ artifacts.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot chính chạy với các Cogs: `about`, `alo_tts`, `corebank`, `guildcheck`, `lastseen`, `massing`, `onboarding`, `siphoned`, `sync` (đã loại bỏ `blacklist` và `update_translator`).
+- Bot chính chạy với các Cogs: `about`, `alo_tts`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`.
 - Dữ liệu lưu trữ qua Supabase (`bot/core/storage.py` và các bảng chuyên biệt); bảng `public.blacklist` đã được gỡ khỏi schema và DB production.
 - Web Dashboard (`web_dashboard/`) đã đồng bộ loại bỏ module Global Blacklist và `blacklist_count`.
-- Đã kiểm tra `python -m compileall -q bot`, `pytest bot/tests -v` (64 passed, 1 skipped), TypeScript/ESLint/Next.js build và xác minh DB migration trên Supabase.
+- Đã kiểm tra `python -m compileall -q bot` và `pytest bot/tests/test_sbi_announcements.py -v` (9/9 passed).
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- Đẩy code lên GitHub để Render (bot) tự sync slash commands mới (gỡ `/utconfig`, `/utstatus` trên Discord) và Vercel (web dashboard) tự deploy bản UI mới.
-- Sẵn sàng phát triển hoặc tối ưu các tính năng quản lý guild tiếp theo theo yêu cầu.
+- Đã hoàn tất tính năng Tự động Dịch Thông báo SBI Albion Online (Phương án 3) và đẩy lên GitHub để Render tự deploy + sync slash commands & Context Menu mới.
+- Lưu ý trên Render: đảm bảo biến môi trường `GEMINI_API_KEY` đã được cấu hình và Bot có đủ quyền `Create Public Threads`, `Send Messages in Threads`, `Add Reactions` tại 2 kênh thông báo SBI.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
 - Khi kiểm tra Python: dùng `python -m compileall -q bot` và `python -m pytest bot/tests -v`.

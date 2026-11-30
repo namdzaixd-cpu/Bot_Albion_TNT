@@ -93,6 +93,14 @@ FEATURE_FIELDS = [
         "`/objping config` (đổi kênh ping / role tag — Officer)\n"
         "`/objping status` (xem cấu hình hiện tại)",
     ),
+    (
+        "📰 SBI Announcements (Dịch tự động)",
+        "Tự động dịch thông báo từ kênh SBI sang tiếng Việt (giữ nguyên thuật ngữ Albion) & tạo Thread\n"
+        "`/sbi_dich_lai <tin_nhan>` (dịch lại 1 bài bằng ID/Link — Officer)\n"
+        "`/sbi_config` (thêm/xóa kênh theo dõi, role ping, bật/tắt — Officer)\n"
+        "`/sbi_status` (xem trạng thái & danh sách kênh)\n"
+        "Chuột phải tin nhắn → **Apps → Dịch sang tiếng Việt** (Officer)",
+    ),
 ]
 
 

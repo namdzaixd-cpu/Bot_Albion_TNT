@@ -32,6 +32,7 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **Core-Bank** | `/coresetup`, `/coreadd`, `/coreremove`, `/coreautoreact`, `/corelist` | Tự động thả emoji reaction lên ảnh core nộp vào kênh, quy đổi ra giá trị silver |
 | **UTC Clock** | `/utcclock panel`, `/utcclock remove`, `/utcclock presence`, `/utcclock status` | Đồng hồ giờ UTC thời gian thực trên Trạng thái Bot & bảng Embed chữ lớn tự sửa mỗi phút (0 Audit Log), đếm ngược giờ bảo trì Asia (23:00 UTC) |
 | **Objective Ping** | `/objping setup`, `/objping config`, `/objping status` | Bảng 10 nút báo Objective BZ (Node 4.4–8.4, Chest Small/Medium/Large, Core/Vortex/Outpost/Castle Outpost theo phẩm chất) kèm đếm ngược, hỗ trợ 1 kênh Sticky hoặc tách 2 kênh, tự chuyển **Object đã mở** khi hết CD |
+| **SBI Announcements** | `/sbi_dich_lai`, `/sbi_config`, `/sbi_status`, Context Menu *Dịch sang tiếng Việt* | Tự động trích xuất text/embed từ kênh thông báo SBI, gọi Gemini 2.0 Flash dịch tiếng Việt (giữ nguyên thuật ngữ đặc thù Albion), tự tạo Thread & chia đoạn thông minh |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
 
 Phân quyền dựa theo **tên role Discord**: `officer`, `guild master`, `admin`, `phó hội`, `chủ hội`.
