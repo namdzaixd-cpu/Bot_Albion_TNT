@@ -88,7 +88,7 @@ FEATURE_FIELDS = [
     ),
     (
         "🎯 Objective Ping",
-        "Bảng 13 nút báo Objective Black Zone kèm đếm ngược & tự đổi trạng thái **Object đã mở**\n"
+        "Bảng 12 nút báo Objective BZ (chọn phẩm chất / Tier 4.4–8.4), tự đổi **Object đã mở**\n"
         "`/objping setup` (đặt bảng nút 1 kênh Sticky hoặc tách 2 kênh — Officer)\n"
         "`/objping config` (đổi kênh ping / role tag — Officer)\n"
         "`/objping status` (xem cấu hình hiện tại)",

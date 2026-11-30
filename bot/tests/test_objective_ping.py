@@ -20,21 +20,31 @@ def test_parse_countdown_seconds_formats():
     assert obj_ping.parse_countdown_seconds("abc") is None
 
 
-def test_objectives_include_outpost_and_castle_outpost():
+def test_objectives_and_quality_tier_choices():
+    assert "spider" not in obj_ping.OBJECTIVES
     assert "outpost" in obj_ping.OBJECTIVES
     assert "castle_outpost" in obj_ping.OBJECTIVES
     assert obj_ping.OBJECTIVES["outpost"]["row"] == 2
     assert obj_ping.OBJECTIVES["castle_outpost"]["row"] == 2
-    assert len(obj_ping.OBJECTIVES) == 13
+    assert len(obj_ping.OBJECTIVES) == 12
+    assert [t["label"] for t in obj_ping.NODE_TIERS] == ["4.4", "5.4", "6.4", "7.4", "8.4"]
+    assert [q["label"] for q in obj_ping.OBJECT_QUALITIES] == ["Xanh lá", "Xanh dương", "Tím", "Vàng"]
 
 
-def test_build_alert_embed_opened_state():
+def test_build_alert_embed_opened_state_and_large_tier():
     exp = int(datetime(2026, 11, 30, 12, 0, 0, tzinfo=timezone.utc).timestamp())
-    counting = obj_ping.build_alert_embed("core", "Sunfang Ravine", exp, "<@1>", "Gold", "5 địch", opened=False)
+    counting = obj_ping.build_alert_embed(
+        "core", "Sunfang Ravine", exp, "<@1>", "🟡 Vàng", "5 địch", opened=False, tier_color=0xF1C40F
+    )
+    assert counting.description == "## 🟡 Vàng"
+    assert counting.color.value == 0xF1C40F
     assert "<t:" in "\n".join(f.value for f in counting.fields)
 
-    opened = obj_ping.build_alert_embed("core", "Sunfang Ravine", exp, "<@1>", "Gold", "5 địch", opened=True)
+    opened = obj_ping.build_alert_embed(
+        "wood", "Sunfang Ravine", exp, "<@1>", "⚪ Tier 8.4", "5 địch", opened=True, tier_color=0xECF0F1
+    )
     assert "OBJECT ĐÃ MỞ" in opened.title
+    assert opened.description == "## ⚪ Tier 8.4"
     assert "Object đã mở" in "\n".join(f.value for f in opened.fields)
 
 

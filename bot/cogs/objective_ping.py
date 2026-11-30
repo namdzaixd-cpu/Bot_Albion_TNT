@@ -17,25 +17,41 @@ logger = logging.getLogger("bot.objective_ping")
 
 CONFIG_FILE = os.path.join(STORAGE_DIR, "tnc_objective_ping_v1.json")
 
-# Danh sách 13 Objective BZ chia 3 hàng (5 + 5 + 3)
+# Danh sách 12 Objective BZ chia 3 hàng (5 + 5 + 2)
 OBJECTIVES: dict[str, dict] = {
     # Hàng 1: Node tài nguyên
-    "wood": {"label": "Wood Node", "emoji": "🪵", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x8B5A2B},
-    "ore": {"label": "Ore Node", "emoji": "⛏️", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x7F8C8D},
-    "fiber": {"label": "Fiber Node", "emoji": "🌿", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x27AE60},
-    "hide": {"label": "Hide Node", "emoji": "🦌", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0xD35400},
-    "stone": {"label": "Stone Node", "emoji": "🪨", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x95A5A6},
+    "wood": {"label": "Wood Node", "emoji": "🪵", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x8B5A2B, "kind": "node"},
+    "ore": {"label": "Ore Node", "emoji": "⛏️", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x7F8C8D, "kind": "node"},
+    "fiber": {"label": "Fiber Node", "emoji": "🌿", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x27AE60, "kind": "node"},
+    "hide": {"label": "Hide Node", "emoji": "🦌", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0xD35400, "kind": "node"},
+    "stone": {"label": "Stone Node", "emoji": "🪨", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x95A5A6, "kind": "node"},
     # Hàng 2: Core, Vortex & Chest
-    "core": {"label": "Power Core", "emoji": "🟢", "row": 1, "style": discord.ButtonStyle.success, "color": 0x2ECC71},
-    "vortex": {"label": "Energy Vortex", "emoji": "🟣", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x9B59B6},
-    "small_chest": {"label": "Small Chest", "emoji": "📦", "row": 1, "style": discord.ButtonStyle.secondary, "color": 0x3498DB},
-    "medium_chest": {"label": "Medium Chest", "emoji": "🧰", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x2980B9},
-    "large_chest": {"label": "Large Chest", "emoji": "👑", "row": 1, "style": discord.ButtonStyle.danger, "color": 0xF1C40F},
-    # Hàng 3: Crystal Spider, Outpost, Castle Outpost
-    "spider": {"label": "Crystal Spider", "emoji": "🕷️", "row": 2, "style": discord.ButtonStyle.secondary, "color": 0xE74C3C},
-    "outpost": {"label": "Outpost", "emoji": "🚩", "row": 2, "style": discord.ButtonStyle.danger, "color": 0xE67E22},
-    "castle_outpost": {"label": "Castle Outpost", "emoji": "🏰", "row": 2, "style": discord.ButtonStyle.danger, "color": 0xC0392B},
+    "core": {"label": "Power Core", "emoji": "🟢", "row": 1, "style": discord.ButtonStyle.success, "color": 0x2ECC71, "kind": "object"},
+    "vortex": {"label": "Energy Vortex", "emoji": "🟣", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x9B59B6, "kind": "object"},
+    "small_chest": {"label": "Small Chest", "emoji": "📦", "row": 1, "style": discord.ButtonStyle.secondary, "color": 0x3498DB, "kind": "object"},
+    "medium_chest": {"label": "Medium Chest", "emoji": "🧰", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x2980B9, "kind": "object"},
+    "large_chest": {"label": "Large Chest", "emoji": "👑", "row": 1, "style": discord.ButtonStyle.danger, "color": 0xF1C40F, "kind": "object"},
+    # Hàng 3: Outpost, Castle Outpost
+    "outpost": {"label": "Outpost", "emoji": "🚩", "row": 2, "style": discord.ButtonStyle.danger, "color": 0xE67E22, "kind": "object"},
+    "castle_outpost": {"label": "Castle Outpost", "emoji": "🏰", "row": 2, "style": discord.ButtonStyle.danger, "color": 0xC0392B, "kind": "object"},
 }
+
+# Phẩm chất cho Object (Core, Vortex, Chest, Outpost, Castle Outpost)
+OBJECT_QUALITIES: list[dict] = [
+    {"key": "green", "label": "Xanh lá", "display": "🟢 Xanh lá", "emoji": "🟢", "style": discord.ButtonStyle.success, "color": 0x2ECC71},
+    {"key": "blue", "label": "Xanh dương", "display": "🔵 Xanh dương", "emoji": "🔵", "style": discord.ButtonStyle.primary, "color": 0x3498DB},
+    {"key": "purple", "label": "Tím", "display": "🟣 Tím", "emoji": "🟣", "style": discord.ButtonStyle.primary, "color": 0x9B59B6},
+    {"key": "gold", "label": "Vàng", "display": "🟡 Vàng", "emoji": "🟡", "style": discord.ButtonStyle.danger, "color": 0xF1C40F},
+]
+
+# Tier cho Node tài nguyên (4.4 → 8.4)
+NODE_TIERS: list[dict] = [
+    {"key": "4.4", "label": "4.4", "display": "🔵 Tier 4.4", "emoji": "🔵", "style": discord.ButtonStyle.primary, "color": 0x3498DB},
+    {"key": "5.4", "label": "5.4", "display": "🔴 Tier 5.4", "emoji": "🔴", "style": discord.ButtonStyle.danger, "color": 0xE74C3C},
+    {"key": "6.4", "label": "6.4", "display": "🟠 Tier 6.4", "emoji": "🟠", "style": discord.ButtonStyle.secondary, "color": 0xE67E22},
+    {"key": "7.4", "label": "7.4", "display": "🟡 Tier 7.4", "emoji": "🟡", "style": discord.ButtonStyle.secondary, "color": 0xF1C40F},
+    {"key": "8.4", "label": "8.4", "display": "⚪ Tier 8.4", "emoji": "⚪", "style": discord.ButtonStyle.secondary, "color": 0xECF0F1},
+]
 
 
 def _default_config() -> dict:
@@ -114,6 +130,7 @@ def build_alert_embed(
     tier_or_color: str = "",
     note: str = "",
     opened: bool = False,
+    tier_color: Optional[int] = None,
 ) -> discord.Embed:
     obj = OBJECTIVES[obj_key]
     open_dt = datetime.fromtimestamp(expires_at, tz=timezone.utc)
@@ -124,12 +141,16 @@ def build_alert_embed(
     else:
         title = f"{obj['emoji']} {obj['label']}"
         countdown_text = f"⏳ <t:{expires_at}:R> (`{open_dt:%H:%M} UTC`)"
-        color = obj["color"]
+        color = tier_color if tier_color is not None else obj["color"]
 
-    embed = discord.Embed(title=title, color=color, timestamp=datetime.now(timezone.utc))
+    description = f"## {tier_or_color}" if tier_or_color else None
+    embed = discord.Embed(
+        title=title,
+        description=description,
+        color=color,
+        timestamp=datetime.now(timezone.utc),
+    )
     embed.add_field(name="📍 Map / Vị trí", value=location, inline=True)
-    if tier_or_color:
-        embed.add_field(name="🏷️ Tier / Màu", value=tier_or_color, inline=True)
     embed.add_field(name="⏱️ Thời gian", value=countdown_text, inline=False)
     if note:
         embed.add_field(name="📝 Ghi chú", value=note, inline=False)
@@ -139,11 +160,25 @@ def build_alert_embed(
 
 
 class ObjectiveModal(discord.ui.Modal):
-    def __init__(self, cog: "ObjectivePingCog", obj_key: str):
+    def __init__(
+        self,
+        cog: "ObjectivePingCog",
+        obj_key: str,
+        tier_or_color: str = "",
+        tier_color: Optional[int] = None,
+        selector_interaction: Optional[discord.Interaction] = None,
+    ):
         obj = OBJECTIVES[obj_key]
-        super().__init__(title=f"Báo {obj['label']}")
+        title = f"Báo {obj['label']}"
+        if tier_or_color:
+            short_tier = tier_or_color.split(" ", 1)[-1]
+            title = f"Báo {obj['label']} ({short_tier})"
+        super().__init__(title=title[:45])
         self.cog = cog
         self.obj_key = obj_key
+        self.tier_or_color = tier_or_color
+        self.tier_color = tier_color
+        self.selector_interaction = selector_interaction
 
         self.countdown_input = discord.ui.TextInput(
             label="Thời gian đếm ngược (CD)",
@@ -157,12 +192,6 @@ class ObjectiveModal(discord.ui.Modal):
             required=True,
             max_length=120,
         )
-        self.tier_input = discord.ui.TextInput(
-            label="Tier / Màu (tùy chọn)",
-            placeholder="Ví dụ: T8.4, Gold, Purple, Blue...",
-            required=False,
-            max_length=40,
-        )
         self.note_input = discord.ui.TextInput(
             label="Ghi chú / Tình hình địch (tùy chọn)",
             placeholder="Ví dụ: Có 4 địch đang scout, cần party",
@@ -172,7 +201,6 @@ class ObjectiveModal(discord.ui.Modal):
         )
         self.add_item(self.countdown_input)
         self.add_item(self.location_input)
-        self.add_item(self.tier_input)
         self.add_item(self.note_input)
 
     async def on_submit(self, interaction: discord.Interaction):
@@ -190,9 +218,47 @@ class ObjectiveModal(discord.ui.Modal):
             obj_key=self.obj_key,
             seconds=seconds,
             location=self.location_input.value.strip(),
-            tier_or_color=self.tier_input.value.strip(),
+            tier_or_color=self.tier_or_color,
             note=self.note_input.value.strip(),
+            tier_color=self.tier_color,
         )
+        if self.selector_interaction is not None:
+            try:
+                await self.selector_interaction.delete_original_response()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+class ObjectiveQualityView(discord.ui.View):
+    """Bảng nút bước 2 (ephemeral): chọn phẩm chất (Object) hoặc Tier 4.4–8.4 (Node)."""
+
+    def __init__(self, cog: "ObjectivePingCog", obj_key: str, origin_interaction: discord.Interaction):
+        super().__init__(timeout=120)
+        self.cog = cog
+        self.obj_key = obj_key
+        self.origin_interaction = origin_interaction
+        choices = NODE_TIERS if OBJECTIVES[obj_key]["kind"] == "node" else OBJECT_QUALITIES
+        for item in choices:
+            btn = discord.ui.Button(
+                label=item["label"],
+                emoji=item["emoji"],
+                style=item["style"],
+            )
+            btn.callback = self._make_choice_callback(item["display"], item["color"])
+            self.add_item(btn)
+
+    def _make_choice_callback(self, display: str, color: int):
+        async def callback(interaction: discord.Interaction):
+            await interaction.response.send_modal(
+                ObjectiveModal(
+                    self.cog,
+                    self.obj_key,
+                    tier_or_color=display,
+                    tier_color=color,
+                    selector_interaction=self.origin_interaction,
+                )
+            )
+        return callback
 
 
 class ObjectivePanelView(discord.ui.View):
@@ -212,7 +278,17 @@ class ObjectivePanelView(discord.ui.View):
 
     def _make_callback(self, obj_key: str):
         async def callback(interaction: discord.Interaction):
-            await interaction.response.send_modal(ObjectiveModal(self.cog, obj_key))
+            obj = OBJECTIVES[obj_key]
+            prompt = (
+                f"{obj['emoji']} Chọn **Tier** cho **{obj['label']}**:"
+                if obj["kind"] == "node"
+                else f"{obj['emoji']} Chọn **phẩm chất / màu** cho **{obj['label']}**:"
+            )
+            await interaction.response.send_message(
+                prompt,
+                view=ObjectiveQualityView(self.cog, obj_key, interaction),
+                ephemeral=True,
+            )
         return callback
 
 
@@ -311,6 +387,8 @@ class ObjectivePingCog(commands.Cog):
             msg = await channel.fetch_message(message_id)
             if not msg.embeds:
                 return
+            if ping.get("obj_key") not in OBJECTIVES:
+                return
             embed = build_alert_embed(
                 obj_key=ping["obj_key"],
                 location=ping["location"],
@@ -319,6 +397,7 @@ class ObjectivePingCog(commands.Cog):
                 tier_or_color=ping.get("tier_or_color", ""),
                 note=ping.get("note", ""),
                 opened=True,
+                tier_color=ping.get("tier_color"),
             )
             await msg.edit(embed=embed)
         except (discord.NotFound, discord.Forbidden):
@@ -376,6 +455,7 @@ class ObjectivePingCog(commands.Cog):
         location: str,
         tier_or_color: str = "",
         note: str = "",
+        tier_color: Optional[int] = None,
     ) -> None:
         try:
             cfg = await self._ensure_loaded()
@@ -398,6 +478,7 @@ class ObjectivePingCog(commands.Cog):
                 tier_or_color=tier_or_color,
                 note=note,
                 opened=False,
+                tier_color=tier_color,
             )
             ping_role_id = cfg.get("ping_role_id")
             content = f"<@&{ping_role_id}>" if ping_role_id else None
@@ -415,6 +496,7 @@ class ObjectivePingCog(commands.Cog):
                 "obj_key": obj_key,
                 "location": location,
                 "tier_or_color": tier_or_color,
+                "tier_color": tier_color,
                 "note": note,
                 "reporter_mention": interaction.user.mention,
                 "expires_at": expires_at,
