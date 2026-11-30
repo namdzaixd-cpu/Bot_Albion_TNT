@@ -79,10 +79,12 @@ FEATURE_FIELDS = [
         "`/recuibot list` (xem cấu hình & đơn chờ duyệt — Officer)",
     ),
     (
-        "🐺 Ma Sói (Werewolf)",
-        "`/masoi tao` (mở sảnh Ma Sói 5–16 người trong Thread riêng, thao tác Ephemeral)\n"
-        "`/masoi luatchoi` (xem luật chơi & 6 vai trò)\n"
-        "`/masoi dung` (dừng ván đang chạy — Chủ phòng / Officer)",
+        "🕒 UTC Clock",
+        "Đồng hồ giờ UTC thời gian thực trên Trạng thái Bot & bảng Embed (0 Audit Log)\n"
+        "`/utcclock panel` (đặt bảng đồng hồ vào kênh — Officer)\n"
+        "`/utcclock remove` (dừng bảng đồng hồ — Officer)\n"
+        "`/utcclock presence` (bật/tắt đồng hồ trên Trạng thái Bot — Officer)\n"
+        "`/utcclock status` (xem trạng thái đồng hồ)",
     ),
 ]
 

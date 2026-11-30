@@ -30,7 +30,7 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **GuildCheck** | `/guildconfig`, `/guildcheck`, `/guildmembers`, `/guildaudit`, `/guildwhitelist`, `/newmembers [days]`, `/registertnc`, `/unregistertnc`, `/registerlist`, `/forcestrip` | Cấu hình guild, tra cứu thành viên in-game, hiển thị bảng phân trang thành viên guild & fame, đối soát nhân sự In-game vs Discord (hỗ trợ whitelist IGN acc phụ/bot), đăng ký IGN ↔ Discord (phân trang trực tiếp), **tự động gỡ role khi thành viên rời guild in-game**, lệnh `/forcestrip` quét & gỡ role ngay lập tức |
 | **Alo (TTS)** | `/alojoin`, `/aloleave`, `/alonametoggle`, `/alo`, `/aloconfig`, `/alomute`, `/alounmute` | Đọc tin nhắn text thành giọng nói (gTTS) vào voice channel, tự rejoin khi rớt mạng |
 | **Core-Bank** | `/coresetup`, `/coreadd`, `/coreremove`, `/coreautoreact`, `/corelist` | Tự động thả emoji reaction lên ảnh core nộp vào kênh, quy đổi ra giá trị silver |
-| **Ma Sói (Werewolf)** | `/masoi tao`, `/masoi luatchoi`, `/masoi dung` | Game Ma Sói 5–16 người chạy trong Thread riêng với 6 vai cốt lõi (Sói, Dân, Tiên Tri, Bảo Vệ, Phù Thủy, Thợ Săn) và thao tác bí mật Ephemeral |
+| **UTC Clock** | `/utcclock panel`, `/utcclock remove`, `/utcclock presence`, `/utcclock status` | Đồng hồ giờ UTC thời gian thực trên Trạng thái Bot & bảng Embed tự sửa mỗi phút (0 Audit Log), đếm ngược Maintenance 10:00 UTC |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
 
 Phân quyền dựa theo **tên role Discord**: `officer`, `guild master`, `admin`, `phó hội`, `chủ hội`.

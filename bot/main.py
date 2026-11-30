@@ -24,7 +24,7 @@ EXTENSIONS = [
     "cogs.corebank",
     "cogs.onboarding",
     "cogs.sync",
-    "cogs.werewolf",
+    "cogs.utc_clock",
 ]
 
 
