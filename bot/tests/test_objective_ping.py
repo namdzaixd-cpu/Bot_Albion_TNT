@@ -22,12 +22,15 @@ def test_parse_countdown_seconds_formats():
 
 def test_objectives_and_quality_tier_choices():
     assert "spider" not in obj_ping.OBJECTIVES
+    assert "chest" in obj_ping.OBJECTIVES
+    assert obj_ping.OBJECTIVES["chest"]["kind"] == "chest"
     assert "outpost" in obj_ping.OBJECTIVES
     assert "castle_outpost" in obj_ping.OBJECTIVES
-    assert obj_ping.OBJECTIVES["outpost"]["row"] == 2
-    assert obj_ping.OBJECTIVES["castle_outpost"]["row"] == 2
-    assert len(obj_ping.OBJECTIVES) == 12
+    assert obj_ping.OBJECTIVES["outpost"]["row"] == 1
+    assert obj_ping.OBJECTIVES["castle_outpost"]["row"] == 1
+    assert len(obj_ping.OBJECTIVES) == 10
     assert [t["label"] for t in obj_ping.NODE_TIERS] == ["4.4", "5.4", "6.4", "7.4", "8.4"]
+    assert [c["label"] for c in obj_ping.CHEST_SIZES] == ["Small", "Medium", "Large"]
     assert [q["label"] for q in obj_ping.OBJECT_QUALITIES] == ["Xanh lá", "Xanh dương", "Tím", "Vàng"]
 
 
@@ -121,9 +124,9 @@ def test_process_expired_once_marks_object_opened():
                 {
                     "channel_id": 100,
                     "message_id": 300,
-                    "obj_key": "large_chest",
+                    "obj_key": "chest",
                     "location": "Map X",
-                    "tier_or_color": "Gold",
+                    "tier_or_color": "🟡 Large",
                     "note": "",
                     "reporter_mention": "<@1>",
                     "expires_at": 1000,

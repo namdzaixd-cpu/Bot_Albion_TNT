@@ -17,7 +17,7 @@ logger = logging.getLogger("bot.objective_ping")
 
 CONFIG_FILE = os.path.join(STORAGE_DIR, "tnc_objective_ping_v1.json")
 
-# Danh sách 12 Objective BZ chia 3 hàng (5 + 5 + 2)
+# Danh sách 10 Objective BZ chia 2 hàng (5 + 5)
 OBJECTIVES: dict[str, dict] = {
     # Hàng 1: Node tài nguyên
     "wood": {"label": "Wood Node", "emoji": "🪵", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x8B5A2B, "kind": "node"},
@@ -25,18 +25,22 @@ OBJECTIVES: dict[str, dict] = {
     "fiber": {"label": "Fiber Node", "emoji": "🌿", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x27AE60, "kind": "node"},
     "hide": {"label": "Hide Node", "emoji": "🦌", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0xD35400, "kind": "node"},
     "stone": {"label": "Stone Node", "emoji": "🪨", "row": 0, "style": discord.ButtonStyle.secondary, "color": 0x95A5A6, "kind": "node"},
-    # Hàng 2: Core, Vortex & Chest
+    # Hàng 2: Core, Vortex, Chest, Outpost, Castle Outpost
     "core": {"label": "Power Core", "emoji": "🟢", "row": 1, "style": discord.ButtonStyle.success, "color": 0x2ECC71, "kind": "object"},
     "vortex": {"label": "Energy Vortex", "emoji": "🟣", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x9B59B6, "kind": "object"},
-    "small_chest": {"label": "Small Chest", "emoji": "📦", "row": 1, "style": discord.ButtonStyle.secondary, "color": 0x3498DB, "kind": "object"},
-    "medium_chest": {"label": "Medium Chest", "emoji": "🧰", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x2980B9, "kind": "object"},
-    "large_chest": {"label": "Large Chest", "emoji": "👑", "row": 1, "style": discord.ButtonStyle.danger, "color": 0xF1C40F, "kind": "object"},
-    # Hàng 3: Outpost, Castle Outpost
-    "outpost": {"label": "Outpost", "emoji": "🚩", "row": 2, "style": discord.ButtonStyle.danger, "color": 0xE67E22, "kind": "object"},
-    "castle_outpost": {"label": "Castle Outpost", "emoji": "🏰", "row": 2, "style": discord.ButtonStyle.danger, "color": 0xC0392B, "kind": "object"},
+    "chest": {"label": "Chest", "emoji": "🧰", "row": 1, "style": discord.ButtonStyle.primary, "color": 0x3498DB, "kind": "chest"},
+    "outpost": {"label": "Outpost", "emoji": "🚩", "row": 1, "style": discord.ButtonStyle.danger, "color": 0xE67E22, "kind": "object"},
+    "castle_outpost": {"label": "Castle Outpost", "emoji": "🏰", "row": 1, "style": discord.ButtonStyle.danger, "color": 0xC0392B, "kind": "object"},
 }
 
-# Phẩm chất cho Object (Core, Vortex, Chest, Outpost, Castle Outpost)
+# Kích cỡ cho Chest (Small / Medium / Large)
+CHEST_SIZES: list[dict] = [
+    {"key": "small", "label": "Small", "display": "🟢 Small", "emoji": "🟢", "style": discord.ButtonStyle.success, "color": 0x2ECC71},
+    {"key": "medium", "label": "Medium", "display": "🔵 Medium", "emoji": "🔵", "style": discord.ButtonStyle.primary, "color": 0x3498DB},
+    {"key": "large", "label": "Large", "display": "🟡 Large", "emoji": "🟡", "style": discord.ButtonStyle.danger, "color": 0xF1C40F},
+]
+
+# Phẩm chất cho Object (Core, Vortex, Outpost, Castle Outpost)
 OBJECT_QUALITIES: list[dict] = [
     {"key": "green", "label": "Xanh lá", "display": "🟢 Xanh lá", "emoji": "🟢", "style": discord.ButtonStyle.success, "color": 0x2ECC71},
     {"key": "blue", "label": "Xanh dương", "display": "🔵 Xanh dương", "emoji": "🔵", "style": discord.ButtonStyle.primary, "color": 0x3498DB},
@@ -230,14 +234,20 @@ class ObjectiveModal(discord.ui.Modal):
 
 
 class ObjectiveQualityView(discord.ui.View):
-    """Bảng nút bước 2 (ephemeral): chọn phẩm chất (Object) hoặc Tier 4.4–8.4 (Node)."""
+    """Bảng nút bước 2 (ephemeral): chọn Tier 4.4–8.4 (Node), kích cỡ (Chest) hoặc phẩm chất (Object)."""
 
     def __init__(self, cog: "ObjectivePingCog", obj_key: str, origin_interaction: discord.Interaction):
         super().__init__(timeout=120)
         self.cog = cog
         self.obj_key = obj_key
         self.origin_interaction = origin_interaction
-        choices = NODE_TIERS if OBJECTIVES[obj_key]["kind"] == "node" else OBJECT_QUALITIES
+        kind = OBJECTIVES[obj_key]["kind"]
+        if kind == "node":
+            choices = NODE_TIERS
+        elif kind == "chest":
+            choices = CHEST_SIZES
+        else:
+            choices = OBJECT_QUALITIES
         for item in choices:
             btn = discord.ui.Button(
                 label=item["label"],
@@ -279,11 +289,12 @@ class ObjectivePanelView(discord.ui.View):
     def _make_callback(self, obj_key: str):
         async def callback(interaction: discord.Interaction):
             obj = OBJECTIVES[obj_key]
-            prompt = (
-                f"{obj['emoji']} Chọn **Tier** cho **{obj['label']}**:"
-                if obj["kind"] == "node"
-                else f"{obj['emoji']} Chọn **phẩm chất / màu** cho **{obj['label']}**:"
-            )
+            if obj["kind"] == "node":
+                prompt = f"{obj['emoji']} Chọn **Tier** cho **{obj['label']}**:"
+            elif obj["kind"] == "chest":
+                prompt = f"{obj['emoji']} Chọn **kích cỡ** cho **{obj['label']}**:"
+            else:
+                prompt = f"{obj['emoji']} Chọn **phẩm chất / màu** cho **{obj['label']}**:"
             await interaction.response.send_message(
                 prompt,
                 view=ObjectiveQualityView(self.cog, obj_key, interaction),
