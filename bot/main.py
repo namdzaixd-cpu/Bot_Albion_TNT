@@ -27,6 +27,7 @@ EXTENSIONS = [
     "cogs.utc_clock",
     "cogs.objective_ping",
     "cogs.sbi_announcements",
+    "cogs.confession",
 ]
 
 

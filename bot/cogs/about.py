@@ -101,6 +101,14 @@ FEATURE_FIELDS = [
         "`/sbi_status` (xem trạng thái & danh sách kênh)\n"
         "Chuột phải tin nhắn → **Apps → Dịch sang tiếng Việt** (Officer)",
     ),
+    (
+        "📮 Confession & Khiếu nại Ẩn Danh",
+        "Đăng bài, comment & trả lời lồng nhau ẩn danh 100% trên Forum Channel (như Facebook Page)\n"
+        "`/confess` (đăng bài ẩn danh, hỗ trợ đính kèm ảnh từ máy)\n"
+        "`/cfs_reply` (comment/reply ẩn danh kèm ảnh trong bài viết)\n"
+        "`/cfs_setup` (cấu hình Forum, bảng nút, cooldown, khóa chat thường — Officer/Owner)\n"
+        "`/cfs_owner` & `/cfs_check` (khóa & tra cứu danh tính — **chỉ duy nhất 1 Owner ID**)",
+    ),
 ]
 
 
