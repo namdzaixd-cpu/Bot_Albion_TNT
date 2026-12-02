@@ -203,6 +203,11 @@ def test_public_surface_hides_all_inspect_buttons_and_commands():
     async def run():
         bot = mock.Mock()
         cog = cfs.ConfessionCog(bot)
+
+        panel_view = cfs.ConfessionPanelView(cog)
+        panel_labels = [item.label for item in panel_view.children]
+        assert panel_labels == ["Đăng Bài Ẩn Danh"]
+
         post_view = cfs.ConfessionPostView(cog)
         labels = [item.label for item in post_view.children]
         assert labels == ["Comment ẩn danh", "Xóa bài"]
@@ -213,6 +218,18 @@ def test_public_surface_hides_all_inspect_buttons_and_commands():
         assert "cfs_check" not in cmd_names
         assert "cfs_owner" not in cmd_names
         assert {"confess", "cfs_reply", "cfs_setup"}.issubset(cmd_names)
+
+        # Kiểm tra Modal on_submit dùng defer(ephemeral=True, thinking=True) để không sửa đè Panel
+        modal = cfs.ConfessionModal(cog, "confession")
+        modal.title_input._value = "Tiêu đề"
+        modal.content_input._value = "Nội dung"
+        modal.image_input._value = ""
+        inter = mock.Mock()
+        inter.response = mock.Mock(defer=mock.AsyncMock())
+        inter.edit_original_response = mock.AsyncMock()
+        with mock.patch.object(cog, "create_confession_post", new=mock.AsyncMock(return_value=(True, "OK"))):
+            await modal.on_submit(inter)
+        inter.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
 
     asyncio.run(run())
 

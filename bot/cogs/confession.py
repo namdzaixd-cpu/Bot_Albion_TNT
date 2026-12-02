@@ -22,6 +22,13 @@ DEFAULT_COOLDOWN_SECONDS = 300
 OWNER_ALIAS = "👤 Chủ thớt"
 
 CATEGORIES: dict[str, dict] = {
+    "confession": {
+        "label": "Confession",
+        "emoji": "📮",
+        "color": 0x5865F2,
+        "button_style": discord.ButtonStyle.primary,
+        "tag_keywords": ("confession", "cfs", "ẩn danh", "an danh"),
+    },
     "gop_y": {
         "label": "Góp ý",
         "emoji": "💬",
@@ -179,7 +186,7 @@ def build_panel_embed() -> discord.Embed:
         title="📮 HÒM THƯ CONFESSION — GÓP Ý & KHIẾU NẠI ẨN DANH",
         description=(
             "Nơi thành viên tự do đóng góp ý kiến, khiếu nại hoặc chia sẻ tâm sự **ẩn danh 100%**.\n\n"
-            "• Chọn một nút bên dưới để mở biểu mẫu gửi bài ẩn danh (đăng thẳng lên diễn đàn).\n"
+            "• Bấm nút **`📮 Đăng Bài Ẩn Danh`** bên dưới để mở biểu mẫu gửi bài (đăng thẳng lên diễn đàn).\n"
             "• Hoặc dùng lệnh `/confess` ở bất kỳ đâu nếu muốn **đính kèm trực tiếp ảnh từ máy**.\n"
             "• Bên trong mỗi bài viết, mọi người đều có thể bấm **`💬 Comment ẩn danh`** hoặc "
             "**`↩️ Trả lời`** từng bình luận mà không lộ danh tính.\n"
@@ -200,9 +207,14 @@ def build_post_embed(
     image_url: Optional[str] = None,
     attachment_filename: Optional[str] = None,
 ) -> discord.Embed:
-    cat = CATEGORIES.get(category_key, CATEGORIES["gop_y"])
+    cat = CATEGORIES.get(category_key, CATEGORIES["confession"])
+    embed_title = (
+        f"#CFS-{cfs_number:03d} | {title}"
+        if category_key == "confession"
+        else f"#CFS-{cfs_number:03d} | {cat['emoji']} {cat['label']} — {title}"
+    )
     embed = discord.Embed(
-        title=f"#CFS-{cfs_number:03d} | {cat['emoji']} {cat['label']} — {title}",
+        title=embed_title,
         description=content[:4000],
         color=cat["color"],
         timestamp=datetime.now(timezone.utc),
@@ -276,9 +288,10 @@ def build_identity_embed(thread_id: str, post: dict) -> discord.Embed:
 # MODALS
 # ==============================================================================
 class ConfessionModal(discord.ui.Modal):
-    def __init__(self, cog: "ConfessionCog", category_key: str):
-        cat = CATEGORIES.get(category_key, CATEGORIES["gop_y"])
-        super().__init__(title=f"{cat['emoji']} Gửi {cat['label']} Ẩn Danh")
+    def __init__(self, cog: "ConfessionCog", category_key: str = "confession"):
+        cat = CATEGORIES.get(category_key, CATEGORIES["confession"])
+        modal_title = "📮 Đăng Bài Ẩn Danh" if category_key == "confession" else f"{cat['emoji']} Gửi {cat['label']} Ẩn Danh"
+        super().__init__(title=modal_title)
         self.cog = cog
         self.category_key = category_key
 
@@ -306,7 +319,7 @@ class ConfessionModal(discord.ui.Modal):
         self.add_item(self.image_input)
 
     async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         ok, msg = await self.cog.create_confession_post(
             interaction=interaction,
             category_key=self.category_key,
@@ -347,7 +360,7 @@ class ConfessionReplyModal(discord.ui.Modal):
         self.add_item(self.image_input)
 
     async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         _, msg = await self.cog.create_anonymous_comment(
             interaction=interaction,
             content=self.content_input.value.strip(),
@@ -382,31 +395,13 @@ class ConfessionPanelView(discord.ui.View):
         self.cog = cog
 
     @discord.ui.button(
-        label="Góp ý ẩn danh",
-        emoji="💬",
+        label="Đăng Bài Ẩn Danh",
+        emoji="📮",
         style=discord.ButtonStyle.primary,
-        custom_id="cfs:panel:gop_y",
+        custom_id="cfs:panel:create",
     )
-    async def btn_gop_y(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_modal(ConfessionModal(self.cog, "gop_y"))
-
-    @discord.ui.button(
-        label="Khiếu nại ẩn danh",
-        emoji="⚠️",
-        style=discord.ButtonStyle.danger,
-        custom_id="cfs:panel:khieu_nai",
-    )
-    async def btn_khieu_nai(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_modal(ConfessionModal(self.cog, "khieu_nai"))
-
-    @discord.ui.button(
-        label="Tâm sự ẩn danh",
-        emoji="💭",
-        style=discord.ButtonStyle.secondary,
-        custom_id="cfs:panel:tam_su",
-    )
-    async def btn_tam_su(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await interaction.response.send_modal(ConfessionModal(self.cog, "tam_su"))
+    async def btn_create(self, interaction: discord.Interaction, _button: discord.ui.Button):
+        await interaction.response.send_modal(ConfessionModal(self.cog, "confession"))
 
 
 class ConfessionPostView(discord.ui.View):
@@ -651,8 +646,12 @@ class ConfessionCog(commands.Cog):
         async with self._lock:
             cfg = await self._load_config()
             cfs_number = int(cfg.get("next_number", 1))
-            cat = CATEGORIES.get(category_key, CATEGORIES["gop_y"])
-            thread_name = f"#CFS-{cfs_number:03d} | {cat['emoji']} {title}"
+            cat = CATEGORIES.get(category_key, CATEGORIES["confession"])
+            thread_name = (
+                f"#CFS-{cfs_number:03d} | {title}"
+                if category_key == "confession"
+                else f"#CFS-{cfs_number:03d} | {cat['emoji']} {title}"
+            )
             if len(thread_name) > 100:
                 thread_name = thread_name[:99].rstrip() + "…"
 
@@ -982,7 +981,7 @@ class ConfessionCog(commands.Cog):
                 "❌ Chỉ chính tác giả bình luận này mới có quyền xóa!", ephemeral=True
             )
 
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             await msg.delete()
         except discord.HTTPException as exc:
@@ -1002,16 +1001,17 @@ class ConfessionCog(commands.Cog):
     # ==========================================================================
     @app_commands.command(
         name="confess",
-        description="Đăng bài Góp ý / Khiếu nại / Tâm sự ẩn danh lên diễn đàn (hỗ trợ đính kèm ảnh)",
+        description="Đăng bài ẩn danh lên diễn đàn (hỗ trợ đính kèm ảnh trực tiếp từ máy)",
     )
     @app_commands.describe(
-        loai="Phân loại bài đăng",
         tieu_de="Tiêu đề ngắn gọn (tối đa 80 ký tự)",
         noi_dung="Nội dung chi tiết",
         anh="Ảnh/video đính kèm trực tiếp từ máy (tùy chọn, ẩn danh 100%)",
+        loai="Phân loại bài đăng (tùy chọn)",
     )
     @app_commands.choices(
         loai=[
+            app_commands.Choice(name="📮 Confession", value="confession"),
             app_commands.Choice(name="💬 Góp ý", value="gop_y"),
             app_commands.Choice(name="⚠️ Khiếu nại", value="khieu_nai"),
             app_commands.Choice(name="💭 Tâm sự", value="tam_su"),
@@ -1020,15 +1020,15 @@ class ConfessionCog(commands.Cog):
     async def confess_cmd(
         self,
         interaction: discord.Interaction,
-        loai: app_commands.Choice[str],
         tieu_de: str,
         noi_dung: str,
         anh: Optional[discord.Attachment] = None,
+        loai: Optional[app_commands.Choice[str]] = None,
     ):
         await interaction.response.defer(ephemeral=True)
         _, msg = await self.create_confession_post(
             interaction=interaction,
-            category_key=loai.value,
+            category_key=loai.value if loai else "confession",
             title=tieu_de.strip()[:80],
             content=noi_dung.strip(),
             attachment=anh,
