@@ -33,7 +33,7 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **UTC Clock** | `/utcclock panel`, `/utcclock remove`, `/utcclock presence`, `/utcclock status` | Đồng hồ giờ UTC thời gian thực trên Trạng thái Bot & bảng Embed chữ lớn tự sửa mỗi phút (0 Audit Log), đếm ngược giờ bảo trì Asia (23:00 UTC) |
 | **Objective Ping** | `/objping setup`, `/objping config`, `/objping status` | Bảng 10 nút báo Objective BZ (Node 4.4–8.4, Chest Small/Medium/Large, Core/Vortex/Outpost/Castle Outpost theo phẩm chất) kèm đếm ngược, hỗ trợ 1 kênh Sticky hoặc tách 2 kênh, tự chuyển **Object đã mở** khi hết CD |
 | **SBI Announcements** | `/sbi_dich_lai`, `/sbi_config`, `/sbi_status`, Context Menu *Dịch sang tiếng Việt* | Tự động trích xuất text/embed từ kênh thông báo SBI, gọi Gemini dịch tiếng Việt (giữ nguyên thuật ngữ đặc thù Albion), tự tạo Thread & chia đoạn thông minh |
-| **Confession Ẩn Danh** | `/confess`, `/cfs_reply`, `/cfs_setup`, `/cfs_owner`, `/cfs_check` | Hệ thống đăng bài, comment & reply lồng nhau ẩn danh 100% trên Forum Channel (cấp mã `Chủ thớt` / `Ẩn danh #N` riêng từng bài, tự xóa bài/comment, chuông DM ẩn danh; chỉ duy nhất 1 Owner ID biết danh tính qua DM + tra cứu) |
+| **Confession Ẩn Danh** | `/confess`, `/cfs_reply`, `/cfs_setup` | Hệ thống đăng bài, comment & reply lồng nhau ẩn danh 100% trên Forum Channel (cấp mã `Chủ thớt` / `Ẩn danh #N` riêng từng bài, tự xóa bài/comment, chuông thông báo DM ẩn danh, khóa chat thường tránh lộ mặt nhầm) |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
 
 Phân quyền dựa theo **tên role Discord**: `officer`, `guild master`, `admin`, `phó hội`, `chủ hội`.

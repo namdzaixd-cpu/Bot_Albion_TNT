@@ -203,12 +203,12 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
-## 📅 2026-12-02: Thêm Hệ thống Confession, Góp ý & Khiếu nại Ẩn Danh trên Forum Channel
-- **Mục tiêu:** Xây dựng hệ thống đăng bài, comment và reply lồng nhau ẩn danh 100% giống Facebook Page trên Forum Channel (đăng thẳng không kiểm duyệt), cấp biệt danh riêng từng bài (`👤 Chủ thớt`, `🎭 Ẩn danh #N`), hỗ trợ tự xóa bài/comment, chuông thông báo DM ẩn danh và khóa cứng quyền điều tra danh tính cho duy nhất 1 Owner ID (Cách A: tra cứu chủ động + Cách B: tự động DM).
+## 📅 2026-12-02: Thêm Hệ thống Confession, Góp ý & Khiếu nại Ẩn Danh trên Forum Channel (Chế độ Ẩn danh Tuyệt đối qua DM)
+- **Mục tiêu:** Xây dựng hệ thống đăng bài, comment và reply lồng nhau ẩn danh 100% giống Facebook Page trên Forum Channel (đăng thẳng không kiểm duyệt), cấp biệt danh riêng từng bài (`👤 Chủ thớt`, `🎭 Ẩn danh #N`), hỗ trợ tự xóa bài/comment, chuông thông báo DM ẩn danh và ẩn hoàn toàn mọi nút/lệnh soi danh tính khỏi Server công khai — chuyển toàn bộ công cụ tra cứu vào DM riêng của duy nhất 1 `OWNER_ID`.
 - **Thay đổi chính:**
-  - `bot/cogs/confession.py`: Tạo cog `ConfessionCog` với 3 Persistent Views (`ConfessionPanelView`, `ConfessionPostView`, `ConfessionCommentView`), 2 Modals (`ConfessionModal`, `ConfessionReplyModal`), lưu dữ liệu Supabase `tnc_confession_v1.json`, và các lệnh `/confess`, `/cfs_reply`, `/cfs_setup` (kèm tùy chọn `khoa_chat_thuong`), `/cfs_owner`, `/cfs_check`.
-  - `bot/main.py`, `bot/cogs/about.py`, `README.md`: Đăng ký `"cogs.confession"` và cập nhật danh sách lệnh.
-  - `bot/tests/test_confession.py`, `docs/features/confession.md`, `docs/tasks/2026-12-02_confession/`: 7 unit tests (pass 100% cùng `test_audit_fixes.py`), tài liệu cơ chế và lưu trữ bộ artifacts.
+  - `bot/cogs/confession.py`: Tạo cog `ConfessionCog` với `ConfessionPanelView`, `ConfessionPostView` (chỉ 2 nút công khai `Comment ẩn danh` & `Xóa bài`), `ConfessionCommentView`, `ConfessionOwnerDMView` (`Xem danh tính cả bài này` & `Tra cứu bài khác` chỉ gửi qua DM cho Owner), listener DM kín (`1`, `list`, `!cfs_claim`), và các lệnh công khai `/confess`, `/cfs_reply`, `/cfs_setup`.
+  - `bot/main.py`, `bot/cogs/about.py`, `README.md`: Đăng ký `"cogs.confession"` và cập nhật danh sách lệnh công khai sạch dấu vết tra cứu.
+  - `bot/tests/test_confession.py`, `docs/features/confession.md`, `docs/tasks/2026-12-02_confession_stealth_dm/`: 8 unit tests Confession + 3 tests audit (11/11 passed), tài liệu và bộ artifacts.
 
 ---
 
@@ -218,11 +218,11 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 - Bot chính chạy với các Cogs: `about`, `alo_tts`, `confession`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`.
 - Dữ liệu lưu trữ qua Supabase (`bot/core/storage.py` và các bảng chuyên biệt); bảng `public.blacklist` đã được gỡ khỏi schema và DB production.
 - Web Dashboard (`web_dashboard/`) đã đồng bộ loại bỏ module Global Blacklist và `blacklist_count`.
-- Đã kiểm tra `python -m compileall -q bot` và `python -m pytest bot/tests/test_confession.py bot/tests/test_audit_fixes.py -v` (10/10 passed).
+- Đã kiểm tra `python -m compileall -q bot` và `python -m pytest bot/tests/test_confession.py bot/tests/test_audit_fixes.py -v` (11/11 passed).
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- Đã hoàn tất và push tính năng Confession Ẩn Danh trên Forum Channel lên GitHub để Render tự deploy.
-- Sau khi Render deploy xong, user cần chạy `/cfs_owner` (để khóa quyền tra cứu danh tính cho riêng mình) và `/cfs_setup forum_channel:#... panel_channel:#... khoa_chat_thuong:True` để kích hoạt.
+- Đã hoàn tất và push tính năng Confession Ẩn Danh (chế độ ẩn hoàn toàn nút/lệnh soi danh tính khỏi server, tra cứu qua DM riêng của Owner) lên GitHub để Render tự deploy.
+- Nếu chưa gán Owner ID trước đó, user chỉ cần nhắn `!cfs_claim` trong DM riêng với Bot để khóa quyền cho duy nhất mình, sau đó nhắn số bài (`1`, `cfs 5`) hoặc `list` hoặc bấm nút dưới tin nhắn DM log bất cứ lúc nào.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
 - Khi kiểm tra Python: dùng `python -m compileall -q bot` và `python -m pytest bot/tests -v`.

@@ -46,6 +46,7 @@ CATEGORIES: dict[str, dict] = {
 }
 
 CFS_NUM_RE = re.compile(r"(\d+)")
+THREAD_ID_FOOTER_RE = re.compile(r"Thread ID:\s*(\d+)")
 
 
 def _default_config() -> dict:
@@ -96,6 +97,49 @@ def parse_cfs_number(raw: str) -> Optional[int]:
         return None
     val = int(m.group(1))
     return val if val > 0 else None
+
+
+def extract_thread_id_from_dm_message(message: Optional[discord.Message]) -> Optional[str]:
+    """Lấy Thread ID từ footer embed của tin nhắn DM log mật."""
+    if not message:
+        return None
+    for emb in getattr(message, "embeds", None) or []:
+        footer_text = getattr(getattr(emb, "footer", None), "text", None) or ""
+        m = THREAD_ID_FOOTER_RE.search(footer_text)
+        if m:
+            return m.group(1)
+    return None
+
+
+def find_post_by_number(cfg: dict, cfs_number: int) -> tuple[Optional[str], Optional[dict]]:
+    """Tìm (thread_id, post) theo số thứ tự Confession."""
+    for tid, post in (cfg.get("posts") or {}).items():
+        if int(post.get("cfs_number", 0)) == int(cfs_number):
+            return tid, post
+    return None, None
+
+
+def build_recent_posts_embed(cfg: dict, limit: int = 15) -> discord.Embed:
+    """Liệt kê các bài Confession gần nhất (chỉ gửi trong DM của Owner)."""
+    posts = list((cfg.get("posts") or {}).items())
+    posts.sort(key=lambda item: int(item[1].get("cfs_number", 0)), reverse=True)
+    recent = posts[:limit]
+
+    lines = []
+    for _tid, p in recent:
+        num = int(p.get("cfs_number", 0))
+        title = (p.get("title") or "Không tiêu đề")[:45]
+        author_id = p.get("author_id")
+        n_comments = len(p.get("comments") or {})
+        lines.append(f"• **#CFS-{num:03d}** — {title} | <@{author_id}> (`{n_comments}` cmt)")
+
+    embed = discord.Embed(
+        title=f"📋 {len(recent)} bài Confession gần nhất",
+        description="\n".join(lines) if lines else "Chưa có bài Confession nào.",
+        color=0x2ECC71,
+    )
+    embed.set_footer(text="Nhắn số bài (vd: 1 hoặc cfs 5) vào đây để xem toàn bộ danh tính.")
+    return embed
 
 
 def get_or_assign_alias(post: dict, user_id: int) -> str:
@@ -313,6 +357,22 @@ class ConfessionReplyModal(discord.ui.Modal):
         await interaction.edit_original_response(content=msg)
 
 
+class OwnerLookupModal(discord.ui.Modal, title="Tra cứu danh tính Confession"):
+    def __init__(self, cog: "ConfessionCog"):
+        super().__init__()
+        self.cog = cog
+        self.number_input = discord.ui.TextInput(
+            label="Mã số bài Confession",
+            placeholder="Nhập số bài (vd: 1, 12 hoặc CFS-005)",
+            max_length=20,
+            required=True,
+        )
+        self.add_item(self.number_input)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await self.cog.handle_dm_lookup_number(interaction, self.number_input.value)
+
+
 # ==============================================================================
 # PERSISTENT VIEWS (0 RAM LEAK — RESTART SAFE)
 # ==============================================================================
@@ -350,6 +410,8 @@ class ConfessionPanelView(discord.ui.View):
 
 
 class ConfessionPostView(discord.ui.View):
+    """Chỉ chứa đúng 2 nút công khai tự nhiên — không có bất kỳ nút soi danh tính nào."""
+
     def __init__(self, cog: "ConfessionCog"):
         super().__init__(timeout=None)
         self.cog = cog
@@ -372,14 +434,34 @@ class ConfessionPostView(discord.ui.View):
     async def btn_delete_post(self, interaction: discord.Interaction, _button: discord.ui.Button):
         await self.cog.handle_delete_post(interaction)
 
+
+class ConfessionOwnerDMView(discord.ui.View):
+    """Thanh nút tra cứu bí mật — CHỈ đính kèm trong tin nhắn DM gửi riêng cho OWNER_ID."""
+
+    def __init__(self, cog: "ConfessionCog"):
+        super().__init__(timeout=None)
+        self.cog = cog
+
     @discord.ui.button(
-        label="Soi danh tính",
+        label="Xem danh tính cả bài này",
         emoji="🔍",
-        style=discord.ButtonStyle.secondary,
-        custom_id="cfs:post:inspect",
+        style=discord.ButtonStyle.primary,
+        custom_id="cfs:dm:inspect",
     )
-    async def btn_inspect(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await self.cog.handle_inspect_post(interaction)
+    async def btn_dm_inspect(self, interaction: discord.Interaction, _button: discord.ui.Button):
+        await self.cog.handle_dm_inspect(interaction)
+
+    @discord.ui.button(
+        label="Tra cứu bài khác",
+        emoji="🔎",
+        style=discord.ButtonStyle.secondary,
+        custom_id="cfs:dm:search",
+    )
+    async def btn_dm_search(self, interaction: discord.Interaction, _button: discord.ui.Button):
+        cfg = await self.cog._load_config()
+        if not is_confession_owner(interaction.user.id, cfg):
+            return await interaction.response.send_message("🔒 Không có quyền truy cập.", ephemeral=True)
+        await interaction.response.send_modal(OwnerLookupModal(self.cog))
 
 
 class ConfessionCommentView(discord.ui.View):
@@ -421,6 +503,7 @@ class ConfessionCog(commands.Cog):
         self.bot.add_view(ConfessionPanelView(self))
         self.bot.add_view(ConfessionPostView(self))
         self.bot.add_view(ConfessionCommentView(self))
+        self.bot.add_view(ConfessionOwnerDMView(self))
 
     async def _load_config(self) -> dict:
         try:
@@ -442,14 +525,23 @@ class ConfessionCog(commands.Cog):
             cfg["posts"] = {k: posts[k] for k in keys_to_keep}
         await save_json_async(cfg, CONFIG_FILE)
 
-    async def _send_dm_safe(self, user_id: int, embed: discord.Embed):
+    async def _send_dm_safe(
+        self,
+        user_id: int,
+        embed: discord.Embed,
+        *,
+        view: Optional[discord.ui.View] = None,
+    ):
         """Gửi DM an toàn, không bao giờ làm sập luồng chính nếu user khóa DM."""
         try:
             user = self.bot.get_user(user_id)
             if user is None:
                 user = await self.bot.fetch_user(user_id)
             if user is not None:
-                await user.send(embed=embed)
+                kwargs: dict = {"embed": embed}
+                if view is not None:
+                    kwargs["view"] = view
+                await user.send(**kwargs)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Không thể gửi DM cho user %s: %s", user_id, exc)
 
@@ -457,6 +549,7 @@ class ConfessionCog(commands.Cog):
         self,
         cfg: dict,
         *,
+        thread_id: str,
         event_label: str,
         cfs_number: int,
         author: discord.abc.User,
@@ -479,7 +572,8 @@ class ConfessionCog(commands.Cog):
         embed.add_field(name="Liên kết", value=f"[Mở bài viết]({jump_url})", inline=True)
         if extra_info:
             embed.add_field(name="Chi tiết", value=extra_info, inline=False)
-        await self._send_dm_safe(owner_id, embed)
+        embed.set_footer(text=f"Thread ID: {thread_id} • Tuyệt mật — Chỉ mình bạn thấy")
+        await self._send_dm_safe(owner_id, embed, view=ConfessionOwnerDMView(self))
 
     async def _notify_participant_dm(
         self,
@@ -607,9 +701,10 @@ class ConfessionCog(commands.Cog):
             await self._save_config(cfg)
             self._post_cooldowns[interaction.user.id] = time.monotonic()
 
-        # Cách B: Báo DM âm thầm cho duy nhất Owner ID
+        # Báo DM âm thầm cho duy nhất Owner ID kèm nút tra cứu bí mật
         await self._notify_owner_dm(
             cfg,
+            thread_id=str(thread.id),
             event_label="Bài viết ẩn danh mới",
             cfs_number=cfs_number,
             author=interaction.user,
@@ -700,9 +795,10 @@ class ConfessionCog(commands.Cog):
             cfs_number = int(post.get("cfs_number", 0))
             post_author_id = int(post.get("author_id", 0))
 
-        # Cách B: Báo DM danh tính thật cho duy nhất Owner ID
+        # Báo DM danh tính thật cho duy nhất Owner ID kèm nút tra cứu bí mật
         await self._notify_owner_dm(
             cfg,
+            thread_id=str(channel.id),
             event_label=f"Trả lời {reply_to_alias}" if reply_to_alias else "Bình luận ẩn danh mới",
             cfs_number=cfs_number,
             author=interaction.user,
@@ -752,24 +848,93 @@ class ConfessionCog(commands.Cog):
             ConfessionReplyModal(self, reply_to_message=interaction.message, reply_to_alias=reply_alias)
         )
 
-    async def handle_inspect_post(self, interaction: discord.Interaction):
-        """Cách A: Tra cứu danh tính ngay dưới bài viết — CHỈ OWNER_ID."""
+    async def handle_dm_inspect(self, interaction: discord.Interaction):
+        """Nút '🔍 Xem danh tính cả bài này' nằm riêng trong DM của OWNER_ID."""
         cfg = await self._load_config()
         if not is_confession_owner(interaction.user.id, cfg):
-            return await interaction.response.send_message(
-                "🔒 Chỉ duy nhất Chủ sở hữu tối cao mới có quyền xem danh tính ẩn danh!",
-                ephemeral=True,
-            )
+            return await interaction.response.send_message("🔒 Không có quyền truy cập.", ephemeral=True)
 
-        thread_id = str(interaction.channel_id)
-        post = (cfg.get("posts") or {}).get(thread_id)
-        if not post:
+        thread_id = extract_thread_id_from_dm_message(interaction.message)
+        post = (cfg.get("posts") or {}).get(thread_id) if thread_id else None
+        if not post or not thread_id:
             return await interaction.response.send_message(
-                "❌ Không tìm thấy dữ liệu cho bài viết này.", ephemeral=True
+                "❌ Không tìm thấy dữ liệu cho bài viết này (có thể đã bị xóa).", ephemeral=True
             )
 
         embed = build_identity_embed(thread_id, post)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=embed, view=ConfessionOwnerDMView(self))
+
+    async def handle_dm_lookup_number(self, interaction: discord.Interaction, raw_number: str):
+        """Tra cứu theo số bài từ Modal trong DM của OWNER_ID."""
+        cfg = await self._load_config()
+        if not is_confession_owner(interaction.user.id, cfg):
+            return await interaction.response.send_message("🔒 Không có quyền truy cập.", ephemeral=True)
+
+        num = parse_cfs_number(raw_number)
+        if not num:
+            return await interaction.response.send_message(
+                "❌ Mã bài không hợp lệ. Ví dụ: `1` hoặc `CFS-001`.", ephemeral=True
+            )
+
+        tid, post = find_post_by_number(cfg, num)
+        if not post or not tid:
+            return await interaction.response.send_message(
+                f"❌ Không tìm thấy bài viết **#CFS-{num:03d}** trong dữ liệu.", ephemeral=True
+            )
+
+        embed = build_identity_embed(tid, post)
+        await interaction.response.send_message(embed=embed, view=ConfessionOwnerDMView(self))
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        """Tra cứu kín qua DM riêng với Bot — chỉ phản hồi duy nhất OWNER_ID, người lạ im lặng 100%."""
+        if self.bot.user and message.author.id == self.bot.user.id:
+            return
+        if not isinstance(message.channel, discord.DMChannel):
+            return
+
+        text = (message.content or "").strip()
+        if not text:
+            return
+
+        lowered = text.lower()
+        # Thiết lập Owner lần đầu kín đáo trong DM khi chưa có owner_id
+        if lowered == "!cfs_claim":
+            env_owner = os.getenv("CONFESSION_OWNER_ID", "").strip()
+            if env_owner.isdigit():
+                return
+            async with self._lock:
+                cfg = await self._load_config()
+                if get_owner_id(cfg) is not None:
+                    return
+                cfg["owner_id"] = message.author.id
+                await self._save_config(cfg)
+            await message.channel.send(
+                f"🔐 Đã khóa quyền nhận DM & tra cứu Confession cho duy nhất {message.author.mention} (`{message.author.id}`).\n"
+                "Từ giờ anh có thể nhắn số bài (vd `1`, `cfs 5`) hoặc `list` vào đây để xem danh tính bất cứ lúc nào."
+            )
+            return
+
+        cfg = await self._load_config()
+        if not is_confession_owner(message.author.id, cfg):
+            # Người khác nhắn DM: im lặng tuyệt đối, không để lộ tính năng tồn tại
+            return
+
+        if lowered in {"list", "ds", "danhsach", "!list"}:
+            await message.channel.send(embed=build_recent_posts_embed(cfg), view=ConfessionOwnerDMView(self))
+            return
+
+        if re.fullmatch(r"(?:!?\s*(?:cfs|#)[\s\-]*)?\d+", lowered):
+            num = parse_cfs_number(lowered)
+            if num:
+                tid, post = find_post_by_number(cfg, num)
+                if post and tid:
+                    await message.channel.send(
+                        embed=build_identity_embed(tid, post),
+                        view=ConfessionOwnerDMView(self),
+                    )
+                else:
+                    await message.channel.send(f"❌ Không tìm thấy bài **#CFS-{num:03d}**.")
 
     async def handle_delete_post(self, interaction: discord.Interaction):
         """Cho phép Chủ thớt (hoặc Owner ID) tự xóa bài đăng ẩn danh của mình."""
@@ -906,79 +1071,8 @@ class ConfessionCog(commands.Cog):
         await interaction.edit_original_response(content=msg)
 
     @app_commands.command(
-        name="cfs_owner",
-        description="Thiết lập/cập nhật Chủ sở hữu DUY NHẤT có quyền xem danh tính Confession",
-    )
-    @app_commands.describe(user="Thành viên sẽ giữ quyền duy nhất xem danh tính (bỏ trống = chính bạn)")
-    async def cfs_owner_cmd(
-        self,
-        interaction: discord.Interaction,
-        user: Optional[discord.Member] = None,
-    ):
-        await interaction.response.defer(ephemeral=True)
-        env_owner = os.getenv("CONFESSION_OWNER_ID", "").strip()
-        if env_owner.isdigit():
-            return await interaction.edit_original_response(
-                content="🔒 Owner ID đang được khóa cứng bởi biến môi trường `CONFESSION_OWNER_ID`."
-            )
-
-        async with self._lock:
-            cfg = await self._load_config()
-            current_owner = get_owner_id(cfg)
-            if current_owner is not None and interaction.user.id != current_owner:
-                return await interaction.edit_original_response(
-                    content="🔒 Chỉ Chủ sở hữu hiện tại mới có quyền thay đổi Owner Confession!"
-                )
-
-            target = user or interaction.user
-            cfg["owner_id"] = target.id
-            await self._save_config(cfg)
-
-        await interaction.edit_original_response(
-            content=(
-                f"🔐 Đã khóa quyền điều tra danh tính Confession cho duy nhất {target.mention} (`{target.id}`).\n"
-                "Mọi Officer và GM khác đều không thể xem danh tính tác giả."
-            )
-        )
-
-    @app_commands.command(
-        name="cfs_check",
-        description="Tra cứu danh tính tác giả & người comment ẩn danh của 1 bài Confession (Chỉ Owner)",
-    )
-    @app_commands.describe(ma_bai="Mã bài Confession (vd: 1 hoặc CFS-001)")
-    async def cfs_check_cmd(self, interaction: discord.Interaction, ma_bai: str):
-        cfg = await self._load_config()
-        if not is_confession_owner(interaction.user.id, cfg):
-            return await interaction.response.send_message(
-                "🔒 Chỉ duy nhất Chủ sở hữu tối cao mới có quyền dùng lệnh này!", ephemeral=True
-            )
-
-        num = parse_cfs_number(ma_bai)
-        if not num:
-            return await interaction.response.send_message(
-                "❌ Mã bài không hợp lệ. Ví dụ: `1` hoặc `CFS-001`.", ephemeral=True
-            )
-
-        posts = cfg.get("posts") or {}
-        found_tid = None
-        found_post = None
-        for tid, p in posts.items():
-            if int(p.get("cfs_number", 0)) == num:
-                found_tid = tid
-                found_post = p
-                break
-
-        if not found_post or not found_tid:
-            return await interaction.response.send_message(
-                f"❌ Không tìm thấy bài viết **#CFS-{num:03d}** trong dữ liệu.", ephemeral=True
-            )
-
-        embed = build_identity_embed(found_tid, found_post)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-
-    @app_commands.command(
         name="cfs_setup",
-        description="Cấu hình kênh Forum Confession, bảng nút gửi bài và khóa chat thường (Officer/Owner)",
+        description="Cấu hình kênh Forum Confession, bảng nút gửi bài và khóa chat thường (Officer)",
     )
     @app_commands.describe(
         forum_channel="Kênh Diễn đàn (Forum) dùng để đăng bài ẩn danh",
@@ -1068,11 +1162,6 @@ class ConfessionCog(commands.Cog):
                 changes.append(f"⚙️ Trạng thái Confession: **{state}**")
 
             await self._save_config(cfg)
-
-        if get_owner_id(cfg) is None:
-            changes.append(
-                "\n⚠️ **Lưu ý:** Chưa thiết lập Chủ sở hữu tra cứu danh tính — hãy gõ `/cfs_owner` để khóa quyền cho riêng bạn!"
-            )
 
         await interaction.edit_original_response(content="\n".join(changes))
 

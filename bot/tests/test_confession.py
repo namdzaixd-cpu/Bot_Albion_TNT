@@ -199,7 +199,25 @@ def test_anonymous_comment_nested_reply_and_dm_notifications(monkeypatch):
     asyncio.run(run())
 
 
-def test_inspect_and_delete_permissions(monkeypatch):
+def test_public_surface_hides_all_inspect_buttons_and_commands():
+    async def run():
+        bot = mock.Mock()
+        cog = cfs.ConfessionCog(bot)
+        post_view = cfs.ConfessionPostView(cog)
+        labels = [item.label for item in post_view.children]
+        assert labels == ["Comment ẩn danh", "Xóa bài"]
+        assert all("soi" not in (lbl or "").lower() for lbl in labels)
+
+        # Không tồn tại slash command cfs_check hay cfs_owner công khai
+        cmd_names = {cmd.name for cmd in cog.get_app_commands()}
+        assert "cfs_check" not in cmd_names
+        assert "cfs_owner" not in cmd_names
+        assert {"confess", "cfs_reply", "cfs_setup"}.issubset(cmd_names)
+
+    asyncio.run(run())
+
+
+def test_dm_inspect_and_delete_permissions(monkeypatch):
     monkeypatch.delenv("CONFESSION_OWNER_ID", raising=False)
 
     async def run():
@@ -226,20 +244,24 @@ def test_inspect_and_delete_permissions(monkeypatch):
             stored.clear()
             stored.update(data)
 
+        dm_embed = discord.Embed(title="Log")
+        dm_embed.set_footer(text="Thread ID: 8001 • Tuyệt mật — Chỉ mình bạn thấy")
+        dm_msg = SimpleNamespace(embeds=[dm_embed])
+
         with (
             mock.patch.object(cfs, "load_json_async", side_effect=fake_load),
             mock.patch.object(cfs, "save_json_async", side_effect=fake_save),
         ):
-            # Officer/GM (user 555) bấm Soi danh tính -> BỊ CHẶN
-            inter_gm = mock.Mock(channel_id=8001, user=SimpleNamespace(id=555))
+            # Người khác (user 555) bấm nút DM inspect -> BỊ CHẶN
+            inter_gm = mock.Mock(user=SimpleNamespace(id=555), message=dm_msg)
             inter_gm.response = mock.Mock(send_message=mock.AsyncMock())
-            await cog.handle_inspect_post(inter_gm)
-            assert "Chủ sở hữu tối cao" in inter_gm.response.send_message.call_args.args[0]
+            await cog.handle_dm_inspect(inter_gm)
+            assert "Không có quyền" in inter_gm.response.send_message.call_args.args[0]
 
-            # Owner (user 777) bấm Soi danh tính -> THÀNH CÔNG
-            inter_owner = mock.Mock(channel_id=8001, user=SimpleNamespace(id=777))
+            # Owner (user 777) bấm nút DM inspect -> THÀNH CÔNG
+            inter_owner = mock.Mock(user=SimpleNamespace(id=777), message=dm_msg)
             inter_owner.response = mock.Mock(send_message=mock.AsyncMock())
-            await cog.handle_inspect_post(inter_owner)
+            await cog.handle_dm_inspect(inter_owner)
             embed = inter_owner.response.send_message.call_args.kwargs["embed"]
             assert "<@100>" in embed.fields[0].value
             assert "<@200>" in embed.fields[1].value
@@ -262,12 +284,22 @@ def test_inspect_and_delete_permissions(monkeypatch):
     asyncio.run(run())
 
 
-def test_cfs_owner_first_claim_and_lock(monkeypatch):
+def test_dm_claim_lookup_and_silence_for_strangers(monkeypatch):
     monkeypatch.delenv("CONFESSION_OWNER_ID", raising=False)
 
     async def run():
         stored = cfs._default_config()
+        stored["posts"]["8001"] = {
+            "cfs_number": 1,
+            "category": "gop_y",
+            "title": "Góp ý CTA",
+            "author_id": 100,
+            "aliases": {"100": cfs.OWNER_ALIAS, "200": "🎭 Ẩn danh #1"},
+            "next_anon_index": 2,
+            "comments": {},
+        }
         bot = mock.Mock()
+        bot.user = SimpleNamespace(id=9999)
         cog = cfs.ConfessionCog(bot)
 
         async def fake_load(path, default_factory):
@@ -277,23 +309,57 @@ def test_cfs_owner_first_claim_and_lock(monkeypatch):
             stored.clear()
             stored.update(data)
 
+        dm_chan = mock.Mock(spec=discord.DMChannel)
+        dm_chan.send = mock.AsyncMock()
+
         with (
             mock.patch.object(cfs, "load_json_async", side_effect=fake_load),
             mock.patch.object(cfs, "save_json_async", side_effect=fake_save),
         ):
-            # Lần đầu tiên chưa có owner -> user 777 tự nhận
-            inter1 = mock.Mock(user=SimpleNamespace(id=777, mention="<@777>"))
-            inter1.response = mock.Mock(defer=mock.AsyncMock())
-            inter1.edit_original_response = mock.AsyncMock()
-            await cog.cfs_owner_cmd.callback(cog, inter1)
+            # 1. Nhận quyền lần đầu qua DM '!cfs_claim'
+            msg_claim = SimpleNamespace(
+                author=SimpleNamespace(id=777, mention="<@777>"),
+                channel=dm_chan,
+                content="!cfs_claim",
+            )
+            await cog.on_message(msg_claim)
+            assert stored["owner_id"] == 777
+            dm_chan.send.assert_awaited_once()
+            dm_chan.send.reset_mock()
+
+            # 2. Người lạ (888) nhắn DM '!cfs_claim' hoặc '1' hoặc 'list' -> IM LẶNG HOÀN TOÀN
+            for content in ("!cfs_claim", "1", "list"):
+                stranger_msg = SimpleNamespace(
+                    author=SimpleNamespace(id=888, mention="<@888>"),
+                    channel=dm_chan,
+                    content=content,
+                )
+                await cog.on_message(stranger_msg)
+            dm_chan.send.assert_not_awaited()
             assert stored["owner_id"] == 777
 
-            # Sau khi đã khóa -> người khác (888) gọi /cfs_owner bị từ chối
-            inter2 = mock.Mock(user=SimpleNamespace(id=888, mention="<@888>"))
-            inter2.response = mock.Mock(defer=mock.AsyncMock())
-            inter2.edit_original_response = mock.AsyncMock()
-            await cog.cfs_owner_cmd.callback(cog, inter2)
-            assert stored["owner_id"] == 777
-            assert "Chỉ Chủ sở hữu hiện tại" in inter2.edit_original_response.call_args.kwargs["content"]
+            # 3. Owner (777) nhắn '1' vào DM -> nhận bảng danh tính bài #CFS-001
+            owner_lookup = SimpleNamespace(
+                author=SimpleNamespace(id=777, mention="<@777>"),
+                channel=dm_chan,
+                content="1",
+            )
+            await cog.on_message(owner_lookup)
+            dm_chan.send.assert_awaited_once()
+            sent_embed = dm_chan.send.call_args.kwargs["embed"]
+            assert "#CFS-001" in sent_embed.title
+            assert "<@100>" in sent_embed.fields[0].value
+            dm_chan.send.reset_mock()
+
+            # 4. Owner (777) nhắn 'list' vào DM -> nhận danh sách bài gần nhất
+            owner_list = SimpleNamespace(
+                author=SimpleNamespace(id=777, mention="<@777>"),
+                channel=dm_chan,
+                content="list",
+            )
+            await cog.on_message(owner_list)
+            dm_chan.send.assert_awaited_once()
+            list_embed = dm_chan.send.call_args.kwargs["embed"]
+            assert "Góp ý CTA" in list_embed.description
 
     asyncio.run(run())
