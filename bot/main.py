@@ -28,6 +28,7 @@ EXTENSIONS = [
     "cogs.objective_ping",
     "cogs.sbi_announcements",
     "cogs.confession",
+    "cogs.wow_lab",
 ]
 
 

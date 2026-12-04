@@ -212,22 +212,38 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-05: Xây Dựng Khu Vực Thử Nghiệm TNC LAB (Phương Án 3 — 3 Kênh Preview Cô Lập)
+- **Mục tiêu:** Dựng khu vực thử nghiệm ẩn chỉ Officer/Admin nhìn thấy (`🧪 TNC LAB (Preview)`) trên chính `NDZ/Bot_Albion_TNC` để trực tiếp trải nghiệm độ "WOW" của 3 công nghệ Discord hiện đại (Components V2 + Infographic PNG, Discord Activity Mini-App trên PC & Mobile, và Huy hiệu Linked Roles) — **giữ nguyên 100% `siphoned.py`, dữ liệu SP cũ, `JOY` và `JS-Albion-Online-Scan`**, chi phí bổ sung \$0.
+- **Thay đổi chính:**
+  - **Bot Python (`bot/cogs/wow_lab.py`, `bot/main.py`, `bot/core/config.py`, `bot/cogs/about.py`, `README.md`):**
+    - Thêm nhóm lệnh `/tnclab setup|post_v2|post_activity|post_linked_roles|cleanup` (khóa quyền `is_officer`).
+    - Xây dựng giao diện **Discord Components V2** (`ui.LayoutView`, `Container`, `Section`, `MediaGallery`, `Separator`) + router `on_interaction` persistent sống sót qua restart (0 rò RAM), khóa dữ liệu cô lập `tnc_wow_lab_v1.json`.
+    - Hỗ trợ nút mở Mini-App bằng `interaction.response.launch_activity()` (`discord.py 2.7.1`) và nút đăng ký Linked Roles Metadata Schema 4 chỉ số (`verified_tnc`, `siphoned_points`, `pvp_fame_m`, `is_core_ready`).
+  - **Web Dashboard Next.js (`web_dashboard/`):**
+    - Cài `@discord/embedded-app-sdk`; giữ `X-Frame-Options: DENY` cho toàn bộ dashboard cũ và mở riêng `frame-ancestors https://discord.com https://*.discordsays.com` cho `/activity` (`next.config.ts`).
+    - Mở tuyến xác thực fail-closed riêng cho `/api/activity/*` (HMAC Bearer + kiểm tra thành viên `DISCORD_GUILD_ID`), `/api/linked-roles/*` (OAuth2 state cookie HMAC) và `/api/og/*` (`Bearer WEBHOOK_SECRET`) trong `src/proxy.ts`.
+    - Xây dựng Mini-App `/activity` tối ưu Mobile (Safe Area CSS + Thermal throttle guard) với 2 tab: **War Room Sandbox** (icon vũ khí proxy chống SSRF `/api/activity/item-icon/[itemId]`) và **Live SP Hub** (chỉ đọc từ `user_economy`, `sp_metadata`, `member_registry`).
+    - Xây dựng `/api/og/tnc-card` render ảnh Infographic PNG `960x540` bằng `next/og` (`ImageResponse`).
+  - **Kiểm thử & Tài liệu:** `bot/tests/test_wow_lab.py`, `web_dashboard/tests/activityAuth.test.mjs`, `docs/features/tnc_wow_lab.md`, `docs/tasks/2026-12-05_tnc_wow_lab/`.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot chính chạy với các Cogs: `about`, `alo_tts`, `confession`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`.
-- Dữ liệu lưu trữ qua Supabase (`bot/core/storage.py` và các bảng chuyên biệt); bảng `public.blacklist` đã được gỡ khỏi schema và DB production.
-- Web Dashboard (`web_dashboard/`) đã đồng bộ loại bỏ module Global Blacklist và `blacklist_count`.
-- Đã kiểm tra `python -m compileall -q bot` và `python -m pytest bot/tests/test_confession.py bot/tests/test_audit_fixes.py -v` (11/11 passed).
+- Bot chính chạy với các Cogs: `about`, `alo_tts`, `confession`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`, `wow_lab`.
+- **Siphoned Points (`siphoned.py`)**, dữ liệu SP production, `JOY`, và `JS-Albion-Online-Scan` được giữ nguyên 100% không sửa đổi.
+- Khu vực thử nghiệm **TNC LAB** đã hoàn thiện cả 2 phía Bot Python + Next.js `web_dashboard` (Components V2 + OG PNG + Discord Activity `/activity` + Linked Roles) và vượt qua toàn bộ kiểm thử Python, Node test, TypeScript và Next.js production build.
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- Đã hoàn tất và push tính năng Confession Ẩn Danh (chế độ ẩn hoàn toàn nút/lệnh soi danh tính khỏi server, tra cứu qua DM riêng của Owner) lên GitHub để Render tự deploy.
-- Nếu chưa gán Owner ID trước đó, user chỉ cần nhắn `!cfs_claim` trong DM riêng với Bot để khóa quyền cho duy nhất mình, sau đó nhắn số bài (`1`, `cfs 5`) hoặc `list` hoặc bấm nút dưới tin nhắn DM log bất cứ lúc nào.
+- User đang muốn test thực tế cảm giác "WOW" của 3 kênh ẩn trong `🧪 TNC LAB (Preview)` (chạy `/tnclab setup` sau khi thêm env `DASHBOARD_URL` trên Render, `NEXT_PUBLIC_DISCORD_CLIENT_ID` trên Vercel và bật Activities + URL Mapping + OAuth2 Redirects trên Discord Developer Portal).
+- Sau khi trải nghiệm thực tế trên PC và Mobile, user sẽ chọn các tính năng ấn tượng nhất (tham khảo lộ trình tổng thể tại `docs/tasks/2026-12-05_tnc_wow_lab/` và `master_plan_tnc_discord_v2.md`) để nhân rộng dần ra server chính của TNC.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
 - Khi kiểm tra Python: dùng `python -m compileall -q bot` và `python -m pytest bot/tests -v`.
-- Khi kiểm tra Web Dashboard: dùng `npx tsc --noEmit`, `npm run lint`, `npm run build` trong `web_dashboard/`.
+- Khi kiểm tra Web Dashboard: dùng `npx tsc --noEmit --incremental false`, `node --test tests/activityAuth.test.mjs tests/clientSaveQueue.test.mjs`, và `npm run build` trong `web_dashboard/`.
 - **TUYỆT ĐỐI KHÔNG** khởi động bot thật ở local (`python bot/main.py`) vì bot đang chạy 24/7 trên Render.
+- **TUYỆT ĐỐI KHÔNG** đụng code trong `JOY`, `JS-Albion-Online-Scan`, hoặc logic ghi `siphoned.py` trừ khi user yêu cầu rõ ràng.
 - Tuân thủ quy trình làm việc (bàn thiết kế -> chốt -> plan -> chốt -> code) và SBI Compliance Policy.
 
 

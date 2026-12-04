@@ -108,6 +108,13 @@ FEATURE_FIELDS = [
         "`/cfs_reply` (comment/reply ẩn danh kèm ảnh trong bài viết)\n"
         "`/cfs_setup` (cấu hình Forum, bảng nút, cooldown, khóa chat thường — Officer)",
     ),
+    (
+        "🧪 TNC LAB (Preview Sandbox)",
+        "Khu vực thử nghiệm ẩn cho Officer: Components V2 + Infographic PNG, Discord Activity Mini-App, Linked Roles\n"
+        "`/tnclab setup` (tạo Category ẩn & 3 kênh preview — Officer)\n"
+        "`/tnclab post_v2` | `/tnclab post_activity` | `/tnclab post_linked_roles` (gửi panel test — Officer)\n"
+        "`/tnclab cleanup` (dọn gọn 3 kênh thử nghiệm — Officer)",
+    ),
 ]
 
 

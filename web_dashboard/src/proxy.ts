@@ -39,6 +39,18 @@ export default async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // Các route chuyên biệt của TNC LAB tự xác thực fail-closed tại route handler:
+  // - /api/activity/*     -> HMAC Bearer Token (Discord Activity OAuth2) hoặc NextAuth
+  // - /api/linked-roles/* -> Discord OAuth2 state cookie ký HMAC
+  // - /api/og/*           -> Authorization: Bearer <WEBHOOK_SECRET>
+  if (
+    pathname.startsWith("/api/activity") ||
+    pathname.startsWith("/api/linked-roles") ||
+    pathname.startsWith("/api/og")
+  ) {
+    return NextResponse.next();
+  }
+
   const token = await getToken({
     req,
     secret: process.env.NEXTAUTH_SECRET,
