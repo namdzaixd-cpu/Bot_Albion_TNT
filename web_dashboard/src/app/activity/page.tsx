@@ -178,10 +178,13 @@ export default function TncActivityPage() {
 
       try {
         if (insideDiscord) {
-          const clientId = process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || "";
+          const clientId =
+            process.env.NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID ||
+            process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID ||
+            "";
           if (!clientId) {
             throw new Error(
-              "Chưa thiết lập NEXT_PUBLIC_DISCORD_CLIENT_ID trên Vercel để khởi chạy Discord Activity."
+              "Chưa thiết lập NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID trên Vercel để khởi chạy Discord Activity."
             );
           }
 

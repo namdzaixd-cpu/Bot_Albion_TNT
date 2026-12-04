@@ -228,16 +228,23 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-05 (Cập nhật): Di dời `/tnclab` sang `TNC-Chatbot` & Trả nguyên trạng `Bot_Albion_TNC/bot/`
+- **Mục tiêu:** Giữ `Bot_Albion_TNC/bot/` hoàn toàn nguyên trạng sản xuất; chuyển toàn bộ Cog `/tnclab` sang chạy thử nghiệm trên bot riêng `NDZ/TNC-Chatbot`, đồng thời giữ lại các route cô lập (`/activity`, `/api/activity/*`, `/api/linked-roles/*`, `/api/og/*`) trên `web_dashboard` (tách biến `LAB_DISCORD_CLIENT_ID` / `LAB_DISCORD_CLIENT_SECRET` / `NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID` cho `TNC-Chatbot` để không đụng đăng nhập NextAuth của bot chính).
+- **Thay đổi chính:**
+  - `Bot_Albion_TNC`: Khôi phục nguyên trạng `bot/main.py`, `bot/core/config.py`, `bot/cogs/about.py`, `bot/tests/conftest.py`, `README.md`, `.env.example`; gỡ `bot/cogs/wow_lab.py` & `bot/tests/test_wow_lab.py`; cập nhật `LAB_DISCORD_*` trong `web_dashboard`.
+  - `TNC-Chatbot`: Thêm `bot/cogs/wow_lab.py` (bọc `safe_select`/`load_json`/`save_json` qua `asyncio.to_thread`), `tests/test_wow_lab.py`, đăng ký trong `bot/main.py` và cập nhật `bot/core/config.py`, `.env.example`, `README.md`.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot chính chạy với các Cogs: `about`, `alo_tts`, `confession`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`, `wow_lab`.
-- **Siphoned Points (`siphoned.py`)**, dữ liệu SP production, `JOY`, và `JS-Albion-Online-Scan` được giữ nguyên 100% không sửa đổi.
-- Khu vực thử nghiệm **TNC LAB** đã hoàn thiện cả 2 phía Bot Python + Next.js `web_dashboard` (Components V2 + OG PNG + Discord Activity `/activity` + Linked Roles) và vượt qua toàn bộ kiểm thử Python, Node test, TypeScript và Next.js production build.
+- Bot chính `Bot_Albion_TNC` đã trả về nguyên trạng 100% với các Cogs: `about`, `alo_tts`, `confession`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`.
+- Cog thử nghiệm `/tnclab` đã được di dời hoàn toàn sang repo `NDZ/TNC-Chatbot` (`bot/cogs/wow_lab.py`), dùng chung các route cô lập trên `web_dashboard` (Vercel) thông qua bộ biến env riêng `LAB_DISCORD_*`.
+- **Siphoned Points (`siphoned.py`)**, `JOY`, và `JS-Albion-Online-Scan` được giữ nguyên 100% không sửa đổi.
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- User đang muốn test thực tế cảm giác "WOW" của 3 kênh ẩn trong `🧪 TNC LAB (Preview)` (chạy `/tnclab setup` sau khi thêm env `DASHBOARD_URL` trên Render, `NEXT_PUBLIC_DISCORD_CLIENT_ID` trên Vercel và bật Activities + URL Mapping + OAuth2 Redirects trên Discord Developer Portal).
-- Sau khi trải nghiệm thực tế trên PC và Mobile, user sẽ chọn các tính năng ấn tượng nhất (tham khảo lộ trình tổng thể tại `docs/tasks/2026-12-05_tnc_wow_lab/` và `master_plan_tnc_discord_v2.md`) để nhân rộng dần ra server chính của TNC.
+- User sẽ cấu hình biến môi trường `LAB_DISCORD_CLIENT_ID`, `LAB_DISCORD_CLIENT_SECRET`, `NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID` (của App `TNC-Chatbot`) trên Vercel và `DASHBOARD_URL`, `WEBHOOK_SECRET`, `DISCORD_CLIENT_ID` trên Render của `TNC-Chatbot`, sau đó gõ `/tnclab setup` để test 3 kênh thử nghiệm an toàn hoàn toàn tách khỏi bot chính.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
 - Khi kiểm tra Python: dùng `python -m compileall -q bot` và `python -m pytest bot/tests -v`.

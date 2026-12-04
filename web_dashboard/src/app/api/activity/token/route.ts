@@ -22,13 +22,21 @@ function buildAvatarUrl(user: DiscordUser): string | null {
 
 export async function POST(req: NextRequest) {
   try {
-    const clientId = process.env.DISCORD_CLIENT_ID || process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || "";
-    const clientSecret = process.env.DISCORD_CLIENT_SECRET || "";
+    const clientId =
+      process.env.LAB_DISCORD_CLIENT_ID ||
+      process.env.NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID ||
+      process.env.DISCORD_CLIENT_ID ||
+      process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID ||
+      "";
+    const clientSecret =
+      process.env.LAB_DISCORD_CLIENT_SECRET ||
+      process.env.DISCORD_CLIENT_SECRET ||
+      "";
     const signingSecret = getSigningSecret();
 
     if (!clientId || !clientSecret || !signingSecret) {
       return NextResponse.json(
-        { error: "Thiếu cấu hình DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET / NEXTAUTH_SECRET." },
+        { error: "Thiếu cấu hình LAB_DISCORD_CLIENT_ID / LAB_DISCORD_CLIENT_SECRET / NEXTAUTH_SECRET." },
         { status: 503 }
       );
     }

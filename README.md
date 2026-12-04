@@ -34,7 +34,6 @@ web_dashboard/        Dashboard web Next.js (Discord OAuth2)
 | **Objective Ping** | `/objping setup`, `/objping config`, `/objping status` | Bảng 10 nút báo Objective BZ (Node 4.4–8.4, Chest Small/Medium/Large, Core/Vortex/Outpost/Castle Outpost theo phẩm chất) kèm đếm ngược, hỗ trợ 1 kênh Sticky hoặc tách 2 kênh, tự chuyển **Object đã mở** khi hết CD |
 | **SBI Announcements** | `/sbi_dich_lai`, `/sbi_config`, `/sbi_status`, Context Menu *Dịch sang tiếng Việt* | Tự động trích xuất text/embed từ kênh thông báo SBI, gọi Gemini dịch tiếng Việt (giữ nguyên thuật ngữ đặc thù Albion), tự tạo Thread & chia đoạn thông minh |
 | **Confession Ẩn Danh** | `/confess`, `/cfs_reply`, `/cfs_setup` | Hệ thống đăng bài, comment & reply lồng nhau ẩn danh 100% trên Forum Channel (cấp mã `Chủ thớt` / `Ẩn danh #N` riêng từng bài, tự xóa bài/comment, chuông thông báo DM ẩn danh, khóa chat thường tránh lộ mặt nhầm) |
-| **TNC LAB (Preview)** | `/tnclab setup`, `/tnclab post_v2`, `/tnclab post_activity`, `/tnclab post_linked_roles`, `/tnclab cleanup` | Khu vực thử nghiệm ẩn cho Officer gồm 3 kênh sandbox: Components V2 + Infographic PNG (`next/og`), Discord Activity Mini-App (`/activity`), và Huy hiệu Linked Roles xác thực TNC (Read-Only SP, cô lập hoàn toàn) |
 | **AI Chatbot** | _(chạy trên bot riêng — xem [TNC-Chatbot](https://github.com/kudominer/TNC-Chatbot))_ | Tag bot AI để chat, `/wiki`, `/iteminfo`, tóm tắt kênh, learning |
 
 Phân quyền dựa theo **tên role Discord**: `officer`, `guild master`, `admin`, `phó hội`, `chủ hội`.

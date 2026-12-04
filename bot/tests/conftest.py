@@ -25,8 +25,6 @@ for name in (
     "WEBHOOK_SECRET",
     "BOT_WEBHOOK_URL",
     "CHATBOT_WEBHOOK_URL",
-    "DASHBOARD_URL",
-    "DISCORD_CLIENT_ID",
 ):
     os.environ[name] = ""
 

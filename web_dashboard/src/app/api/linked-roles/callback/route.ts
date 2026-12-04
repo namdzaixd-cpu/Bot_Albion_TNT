@@ -73,8 +73,16 @@ async function fetchAlbionPvpFameMillions(region: string, playerId: string): Pro
 }
 
 export async function GET(req: NextRequest) {
-  const clientId = process.env.DISCORD_CLIENT_ID || process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || "";
-  const clientSecret = process.env.DISCORD_CLIENT_SECRET || "";
+  const clientId =
+    process.env.LAB_DISCORD_CLIENT_ID ||
+    process.env.NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID ||
+    process.env.DISCORD_CLIENT_ID ||
+    process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID ||
+    "";
+  const clientSecret =
+    process.env.LAB_DISCORD_CLIENT_SECRET ||
+    process.env.DISCORD_CLIENT_SECRET ||
+    "";
   const signingSecret = getSigningSecret();
 
   if (!clientId || !clientSecret || !signingSecret) {

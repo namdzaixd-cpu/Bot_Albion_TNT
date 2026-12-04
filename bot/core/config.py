@@ -28,10 +28,6 @@ SUPABASE_KEY = SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY
 # Khóa server-side chung với dashboard để xác thực webhook reload.
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 
-# Cấu hình tùy chọn cho khu vực thử nghiệm TNC LAB (Activity, Linked Roles, OG Card PNG)
-DASHBOARD_URL = os.getenv("DASHBOARD_URL", "").strip().rstrip("/")
-DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
-
 # Thư mục bot/ — dùng cho file config/template và file tạm
 DATA_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

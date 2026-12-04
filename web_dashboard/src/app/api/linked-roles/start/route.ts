@@ -9,12 +9,17 @@ function getPublicOrigin(req: NextRequest): string {
 }
 
 export async function GET(req: NextRequest) {
-  const clientId = process.env.DISCORD_CLIENT_ID || process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || "";
+  const clientId =
+    process.env.LAB_DISCORD_CLIENT_ID ||
+    process.env.NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID ||
+    process.env.DISCORD_CLIENT_ID ||
+    process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID ||
+    "";
   const signingSecret = getSigningSecret();
 
   if (!clientId || !signingSecret) {
     return NextResponse.json(
-      { error: "Thiếu cấu hình DISCORD_CLIENT_ID hoặc NEXTAUTH_SECRET cho Linked Roles." },
+      { error: "Thiếu cấu hình LAB_DISCORD_CLIENT_ID hoặc NEXTAUTH_SECRET cho Linked Roles." },
       { status: 503 }
     );
   }
