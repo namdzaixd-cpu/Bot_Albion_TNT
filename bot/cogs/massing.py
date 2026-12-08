@@ -9,6 +9,7 @@ from discord.ext import commands, tasks
 
 from core.config import STORAGE_DIR
 from core.permissions import is_officer
+from core.pixelfx_assets import button_emoji, emoji_markup, massing_role_asset_name
 from core.storage import load_json_async, save_json_async
 
 # ==============================================================================
@@ -472,7 +473,9 @@ def _build_party_embed(party, budget):
     embed.add_field(name="​", value="─────────────────", inline=False)
 
     for role in party["roles"]:
-        icon = role_icons.get(role, "🔹")
+        fallback_icon = role_icons.get(role, "🔹")
+        role_asset = massing_role_asset_name(role)
+        icon = emoji_markup(role_asset, fallback_icon) if role_asset else fallback_icon
         wlist = party["weapon_slots"][role]
         block_budget = max(budget // max(len(wlist), 1) - 2, 20)
         lines = []
@@ -696,6 +699,12 @@ class PartySlotSelect(discord.ui.Select):
         options = []
         for role in party["roles"]:
             icon = role_icons.get(role, "🔹")
+            role_asset = massing_role_asset_name(role)
+            opt_emoji = (
+                button_emoji(role_asset, icon)
+                if role_asset
+                else (icon if icon and (icon.startswith("<") or len(icon) <= 2) else None)
+            )
             for weapon, limit in party["weapon_slots"].get(role, []):
                 members = party["slots"][role].get(weapon, [])
                 filled = len(members)
@@ -708,7 +717,7 @@ class PartySlotSelect(discord.ui.Select):
                     discord.SelectOption(
                         label=opt_label[:100],
                         value=f"{role}|{weapon}",
-                        emoji=icon if icon and (icon.startswith("<") or len(icon) <= 2) else None,
+                        emoji=opt_emoji,
                         description="Slot đã đầy" if is_full else "Bấm để nhận slot này"
                     )
                 )
@@ -806,12 +815,15 @@ class PartyView(discord.ui.View):
             for role in party["roles"]:
                 wlist = party["weapon_slots"][role]
                 is_single = len(wlist) == 1 and wlist[0][0] == role
+                role_asset = massing_role_asset_name(role)
+                btn_emoji = button_emoji(role_asset, "") if role_asset else None
                 for weapon, limit in wlist:
                     members = party["slots"][role].get(weapon, [])
                     filled = len(members)
                     label = f"{role} {filled}/{limit}" if is_single else f"{role}-{weapon} {filled}/{limit}"
                     btn = discord.ui.Button(
                         label=label,
+                        emoji=btn_emoji or None,
                         style=styles[style_idx % len(styles)],
                         custom_id=f"join_{self.party_id}_{role}_{weapon}",
                         disabled=filled >= limit

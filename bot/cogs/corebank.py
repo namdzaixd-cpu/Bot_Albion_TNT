@@ -8,6 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from core.permissions import is_officer
+from core.pixelfx_assets import emoji_markup
 from core.config_store import get_config_async, invalidate
 from core.db import DBError, async_execute
 from core.config import GUILD_ID
@@ -566,8 +567,10 @@ class CoreBankCog(commands.Cog):
         if not credited:
             print(f"UnbelievaBoat đã trả thành công nhưng claim {credit_key} không còn pending; cần đối soát.")
             return
+        coin_fx = emoji_markup("tnc_coin_collect_gold", "")
+        coin_prefix = f"{coin_fx} " if coin_fx else ""
         await channel.send(
-            f"✅ {core_display} **{core_name}** — "
+            f"✅ {coin_prefix}{core_display} **{core_name}** — "
             f"Đã cộng **{amount:,} silver** vào bank của <@{recipient_id}>\n"
             f"_Ghi nhận bởi {reactor.mention}_",
             reference=message,

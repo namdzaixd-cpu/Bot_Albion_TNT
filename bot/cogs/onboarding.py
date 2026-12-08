@@ -8,6 +8,7 @@ from discord.ext import commands
 
 from core.config import GUILD_NAME, GUILD_TAG, GUILD_ID
 from core.permissions import is_officer
+from core.pixelfx_assets import emoji_markup, thumbnail_url
 from core.db import async_execute
 from core.config_store import get_config_async, invalidate
 from cogs.guildcheck import load_guildcheck_config, registry_upsert, albion_search_player
@@ -755,8 +756,10 @@ class OfficerApprovalView(discord.ui.View):
             c_chat = f"<#{self.cog.config.chat_channel_id}>" if self.cog.config.chat_channel_id else "Kênh Guild-chat"
             c_question = f"<#{self.cog.config.question_channel_id}>" if self.cog.config.question_channel_id else "Kênh Hỏi đáp"
             target_mention = f"<@{target_user_id}>" if target_user_id else f"**{ign_name}**"
+            confetti_fx = emoji_markup("tnc_confetti", "🎉")
+            blessing_fx = emoji_markup("tnc_blessing_gold", "✨")
             welcome_msg = (
-                f"🎉 Chào mừng {target_mention} đã gia nhập {GUILD_TAG}!\n\n"
+                f"{confetti_fx} Chào mừng {target_mention} đã gia nhập {GUILD_TAG}! {blessing_fx}\n\n"
                 f"🔹 Ghé qua {c_chat} để đàm đạo, chém gió và giao lưu cùng anh em.\n"
                 f"🔹 Bất cứ khi nào có thắc mắc hay cần hỗ trợ gì về game, bro cứ hét thẳng vào {c_question} nhé, mọi người sẽ giải đáp nhiệt tình.\n\n"
                 "Khi vào guild hãy cư xử đúng mực, kính trên nhường dưới, không toxic và không gây war nha.\n"
@@ -1253,6 +1256,7 @@ class Onboarding(commands.Cog):
             description=desc,
             color=discord.Color.gold()
         )
+        embed.set_thumbnail(url=thumbnail_url("tnc_blessing_gold"))
         embed.set_footer(text=f"Hệ thống tuyển thành viên {GUILD_NAME}")
 
         view = ApplyLaunchView(self)

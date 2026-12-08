@@ -11,6 +11,7 @@ from discord.ext import commands
 
 from core.config import STORAGE_DIR
 from core.permissions import is_officer
+from core.pixelfx_assets import button_emoji, objective_asset_name, thumbnail_url
 from core.storage import load_json_async, save_json_async
 
 logger = logging.getLogger("bot.objective_ping")
@@ -122,6 +123,7 @@ def build_panel_embed() -> discord.Embed:
         ),
         color=0x5865F2,
     )
+    embed.set_thumbnail(url=thumbnail_url("obj_core_gold"))
     embed.set_footer(text="TNC Objective Ping • Bấm nút bên dưới để tạo ping mới")
     return embed
 
@@ -154,6 +156,7 @@ def build_alert_embed(
         color=color,
         timestamp=datetime.now(timezone.utc),
     )
+    embed.set_thumbnail(url=thumbnail_url(objective_asset_name(obj_key, tier_or_color)))
     embed.add_field(name="📍 Map / Vị trí", value=location, inline=True)
     embed.add_field(name="⏱️ Thời gian", value=countdown_text, inline=False)
     if note:
@@ -249,9 +252,10 @@ class ObjectiveQualityView(discord.ui.View):
         else:
             choices = OBJECT_QUALITIES
         for item in choices:
+            btn_emoji = button_emoji(objective_asset_name(obj_key, item["display"]), item["emoji"])
             btn = discord.ui.Button(
                 label=item["label"],
-                emoji=item["emoji"],
+                emoji=btn_emoji,
                 style=item["style"],
             )
             btn.callback = self._make_choice_callback(item["display"], item["color"])
@@ -275,10 +279,17 @@ class ObjectivePanelView(discord.ui.View):
     def __init__(self, cog: "ObjectivePingCog"):
         super().__init__(timeout=None)
         self.cog = cog
+        panel_fx = {
+            "core": "obj_core_green",
+            "vortex": "obj_vortex_purple",
+            "chest": "obj_chest_gold",
+        }
         for key, info in OBJECTIVES.items():
+            fx_name = panel_fx.get(key)
+            btn_emoji = button_emoji(fx_name, info["emoji"]) if fx_name else info["emoji"]
             btn = discord.ui.Button(
                 label=info["label"],
-                emoji=info["emoji"],
+                emoji=btn_emoji,
                 style=info["style"],
                 row=info["row"],
                 custom_id=f"objping:btn:{key}",

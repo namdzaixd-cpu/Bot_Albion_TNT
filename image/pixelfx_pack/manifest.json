@@ -1,0 +1,488 @@
+{
+  "generated_at": "2026-12-08T18:46:48.811Z",
+  "total_effects": 24,
+  "total_files": 48,
+  "all_emojis_under_256kb": true,
+  "items": [
+    {
+      "name": "obj_chest_green",
+      "group": "Objective Ping (/objping)",
+      "label": "Chest — Xanh lá (Uncommon)",
+      "effect": "pickups/chest-open",
+      "frames": 111,
+      "emoji": {
+        "file": "emojis/obj_chest_green.gif",
+        "size": 128,
+        "bytes": 71354,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_chest_green.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 408479
+      }
+    },
+    {
+      "name": "obj_chest_blue",
+      "group": "Objective Ping (/objping)",
+      "label": "Chest — Xanh dương (Rare)",
+      "effect": "pickups/chest-open",
+      "frames": 111,
+      "emoji": {
+        "file": "emojis/obj_chest_blue.gif",
+        "size": 128,
+        "bytes": 70380,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_chest_blue.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 419981
+      }
+    },
+    {
+      "name": "obj_chest_purple",
+      "group": "Objective Ping (/objping)",
+      "label": "Chest — Tím (Epic)",
+      "effect": "pickups/chest-open",
+      "frames": 111,
+      "emoji": {
+        "file": "emojis/obj_chest_purple.gif",
+        "size": 128,
+        "bytes": 70341,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_chest_purple.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 414430
+      }
+    },
+    {
+      "name": "obj_chest_gold",
+      "group": "Objective Ping (/objping)",
+      "label": "Chest — Vàng (Legendary)",
+      "effect": "pickups/chest-open",
+      "frames": 111,
+      "emoji": {
+        "file": "emojis/obj_chest_gold.gif",
+        "size": 128,
+        "bytes": 71184,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_chest_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 408961
+      }
+    },
+    {
+      "name": "obj_node_green",
+      "group": "Objective Ping (/objping)",
+      "label": "Crystal / Node — Xanh lá (Uncommon)",
+      "effect": "pickups/crystal-shard",
+      "frames": 77,
+      "emoji": {
+        "file": "emojis/obj_node_green.gif",
+        "size": 128,
+        "bytes": 75243,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_node_green.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 389896
+      }
+    },
+    {
+      "name": "obj_node_blue",
+      "group": "Objective Ping (/objping)",
+      "label": "Crystal / Node — Xanh dương (Rare)",
+      "effect": "pickups/crystal-shard",
+      "frames": 77,
+      "emoji": {
+        "file": "emojis/obj_node_blue.gif",
+        "size": 128,
+        "bytes": 78292,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_node_blue.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 387108
+      }
+    },
+    {
+      "name": "obj_node_purple",
+      "group": "Objective Ping (/objping)",
+      "label": "Crystal / Node — Tím (Epic)",
+      "effect": "pickups/crystal-shard",
+      "frames": 77,
+      "emoji": {
+        "file": "emojis/obj_node_purple.gif",
+        "size": 128,
+        "bytes": 75363,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_node_purple.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 354745
+      }
+    },
+    {
+      "name": "obj_node_gold",
+      "group": "Objective Ping (/objping)",
+      "label": "Crystal / Node — Vàng (Legendary)",
+      "effect": "pickups/crystal-shard",
+      "frames": 77,
+      "emoji": {
+        "file": "emojis/obj_node_gold.gif",
+        "size": 128,
+        "bytes": 78514,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_node_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 365117
+      }
+    },
+    {
+      "name": "obj_core_green",
+      "group": "Objective Ping (/objping)",
+      "label": "Power Core — Xanh lá (Uncommon)",
+      "effect": "scifi/energy-core",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_core_green.gif",
+        "size": 128,
+        "bytes": 147973,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_core_green.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 516393
+      }
+    },
+    {
+      "name": "obj_core_blue",
+      "group": "Objective Ping (/objping)",
+      "label": "Power Core — Xanh dương (Rare)",
+      "effect": "scifi/energy-core",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_core_blue.gif",
+        "size": 128,
+        "bytes": 150986,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_core_blue.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 532223
+      }
+    },
+    {
+      "name": "obj_core_purple",
+      "group": "Objective Ping (/objping)",
+      "label": "Power Core — Tím (Epic)",
+      "effect": "scifi/energy-core",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_core_purple.gif",
+        "size": 128,
+        "bytes": 145100,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_core_purple.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 509883
+      }
+    },
+    {
+      "name": "obj_core_gold",
+      "group": "Objective Ping (/objping)",
+      "label": "Power Core — Vàng (Legendary)",
+      "effect": "scifi/energy-core",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_core_gold.gif",
+        "size": 128,
+        "bytes": 150245,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_core_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 507096
+      }
+    },
+    {
+      "name": "obj_vortex_green",
+      "group": "Objective Ping (/objping)",
+      "label": "Vortex / Portal — Xanh lá (Uncommon)",
+      "effect": "arcane/portal",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_vortex_green.gif",
+        "size": 128,
+        "bytes": 129108,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_vortex_green.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 908470
+      }
+    },
+    {
+      "name": "obj_vortex_blue",
+      "group": "Objective Ping (/objping)",
+      "label": "Vortex / Portal — Xanh dương (Rare)",
+      "effect": "arcane/portal",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_vortex_blue.gif",
+        "size": 128,
+        "bytes": 148542,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_vortex_blue.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 934523
+      }
+    },
+    {
+      "name": "obj_vortex_purple",
+      "group": "Objective Ping (/objping)",
+      "label": "Vortex / Portal — Tím (Epic)",
+      "effect": "arcane/portal",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_vortex_purple.gif",
+        "size": 128,
+        "bytes": 140371,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_vortex_purple.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 809581
+      }
+    },
+    {
+      "name": "obj_vortex_gold",
+      "group": "Objective Ping (/objping)",
+      "label": "Vortex / Portal — Vàng (Legendary)",
+      "effect": "arcane/portal",
+      "frames": 58,
+      "emoji": {
+        "file": "emojis/obj_vortex_gold.gif",
+        "size": 128,
+        "bytes": 142149,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/obj_vortex_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 873904
+      }
+    },
+    {
+      "name": "tnc_achievement_gold",
+      "group": "Core-Bank / SP Top / Onboarding",
+      "label": "Thành tích / Top SP (Vàng)",
+      "effect": "ui/achievement",
+      "frames": 59,
+      "emoji": {
+        "file": "emojis/tnc_achievement_gold.gif",
+        "size": 128,
+        "bytes": 50063,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/tnc_achievement_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 79379
+      }
+    },
+    {
+      "name": "tnc_coin_collect_gold",
+      "group": "Core-Bank / SP Top / Onboarding",
+      "label": "Thu bạc / Core-Bank (Vàng)",
+      "effect": "ui/coin-collect",
+      "frames": 60,
+      "emoji": {
+        "file": "emojis/tnc_coin_collect_gold.gif",
+        "size": 128,
+        "bytes": 43937,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/tnc_coin_collect_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 192797
+      }
+    },
+    {
+      "name": "tnc_confetti",
+      "group": "Core-Bank / SP Top / Onboarding",
+      "label": "Pháo giấy chúc mừng / Duyệt đơn",
+      "effect": "ui/confetti",
+      "frames": 83,
+      "emoji": {
+        "file": "emojis/tnc_confetti.gif",
+        "size": 128,
+        "bytes": 48425,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/tnc_confetti.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 192911
+      }
+    },
+    {
+      "name": "tnc_blessing_gold",
+      "group": "Core-Bank / SP Top / Onboarding",
+      "label": "Chúc phúc / Chào đón thành viên (Vàng)",
+      "effect": "holy/blessing",
+      "frames": 72,
+      "emoji": {
+        "file": "emojis/tnc_blessing_gold.gif",
+        "size": 128,
+        "bytes": 74933,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/tnc_blessing_gold.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 433588
+      }
+    },
+    {
+      "name": "role_tank_cleave",
+      "group": "Massing CTA / ZvZ Roles",
+      "label": "Tank / Engage — Heavy Cleave",
+      "effect": "melee/heavy-cleave",
+      "frames": 47,
+      "emoji": {
+        "file": "emojis/role_tank_cleave.gif",
+        "size": 128,
+        "bytes": 35513,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/role_tank_cleave.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 210616
+      }
+    },
+    {
+      "name": "role_healer_ring",
+      "group": "Massing CTA / ZvZ Roles",
+      "label": "Healer — Healing Ring",
+      "effect": "holy/heal-aoe",
+      "frames": 71,
+      "emoji": {
+        "file": "emojis/role_healer_ring.gif",
+        "size": 128,
+        "bytes": 38225,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/role_healer_ring.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 321010
+      }
+    },
+    {
+      "name": "role_support_frost",
+      "group": "Massing CTA / ZvZ Roles",
+      "label": "Support / CC — Frost Nova",
+      "effect": "ice/frost-nova",
+      "frames": 83,
+      "emoji": {
+        "file": "emojis/role_support_frost.gif",
+        "size": 128,
+        "bytes": 51876,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/role_support_frost.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 280550
+      }
+    },
+    {
+      "name": "role_dps_fire",
+      "group": "Massing CTA / ZvZ Roles",
+      "label": "DPS — Fire Ring",
+      "effect": "fire/fire-ring",
+      "frames": 95,
+      "emoji": {
+        "file": "emojis/role_dps_fire.gif",
+        "size": 128,
+        "bytes": 100884,
+        "fps": 20,
+        "maxColors": 128
+      },
+      "thumbnail": {
+        "file": "thumbnails/role_dps_fire.gif",
+        "size": 256,
+        "fps": 24,
+        "bytes": 466351
+      }
+    }
+  ]
+}

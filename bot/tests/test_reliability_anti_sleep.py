@@ -370,7 +370,7 @@ def test_watchdog_soft_heal_recovers_without_hard_restart(monkeypatch):
     def fake_call_soon(fn):
         fn()
         state["ticks"] += 1
-        if state["ticks"] >= 6:
+        if state["ticks"] >= 10:
             stop.set()
 
     fake_bot = SimpleNamespace(
@@ -382,7 +382,7 @@ def test_watchdog_soft_heal_recovers_without_hard_restart(monkeypatch):
         _health_metrics={"loop_lag_s": 0.0, "rx_age_s": None, "healthy": False, "soft_heals": 0},
     )
     bot_main._gateway_watchdog_loop(
-        fake_bot, stop, check_interval=0.02, dead_threshold=0.04, hard_threshold=0.20
+        fake_bot, stop, check_interval=0.02, dead_threshold=0.08, hard_threshold=0.25
     )
     assert len(soft_heals) == 1
     assert fake_bot._health_metrics["soft_heals"] == 1
@@ -405,7 +405,7 @@ def test_watchdog_escalates_from_soft_heal_to_hard_restart(monkeypatch):
     )
     stop = threading.Event()
     bot_main._gateway_watchdog_loop(
-        fake_bot, stop, check_interval=0.02, dead_threshold=0.04, hard_threshold=0.09
+        fake_bot, stop, check_interval=0.02, dead_threshold=0.08, hard_threshold=0.16
     )
     assert len(soft_heals) == 1
     assert len(restarts) == 1

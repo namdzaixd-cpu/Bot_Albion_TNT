@@ -1,0 +1,101 @@
+{
+  "application_id": "1496400748492095648",
+  "emojis": {
+    "obj_chest_blue": {
+      "id": "1579937529841459421",
+      "animated": true
+    },
+    "obj_chest_gold": {
+      "id": "1579937536372117535",
+      "animated": true
+    },
+    "obj_chest_green": {
+      "id": "1579937542378098711",
+      "animated": true
+    },
+    "obj_chest_purple": {
+      "id": "1579937549269340270",
+      "animated": true
+    },
+    "obj_core_blue": {
+      "id": "1579937557003632743",
+      "animated": true
+    },
+    "obj_core_gold": {
+      "id": "1579937563634966568",
+      "animated": true
+    },
+    "obj_core_green": {
+      "id": "1579937570995965992",
+      "animated": true
+    },
+    "obj_core_purple": {
+      "id": "1579937578637860904",
+      "animated": true
+    },
+    "obj_node_blue": {
+      "id": "1579937584971386941",
+      "animated": true
+    },
+    "obj_node_gold": {
+      "id": "1579937591833141359",
+      "animated": true
+    },
+    "obj_node_green": {
+      "id": "1579937598779031552",
+      "animated": true
+    },
+    "obj_node_purple": {
+      "id": "1579937605292789912",
+      "animated": true
+    },
+    "obj_vortex_blue": {
+      "id": "1579937612737548440",
+      "animated": true
+    },
+    "obj_vortex_gold": {
+      "id": "1579937620392153193",
+      "animated": true
+    },
+    "obj_vortex_green": {
+      "id": "1579937628017393735",
+      "animated": true
+    },
+    "obj_vortex_purple": {
+      "id": "1579937635122680026",
+      "animated": true
+    },
+    "role_dps_fire": {
+      "id": "1579937642538082454",
+      "animated": true
+    },
+    "role_healer_ring": {
+      "id": "1579937648317960244",
+      "animated": true
+    },
+    "role_support_frost": {
+      "id": "1579937654265483474",
+      "animated": true
+    },
+    "role_tank_cleave": {
+      "id": "1579937660196356267",
+      "animated": true
+    },
+    "tnc_achievement_gold": {
+      "id": "1579937665942290583",
+      "animated": true
+    },
+    "tnc_blessing_gold": {
+      "id": "1579937672569421947",
+      "animated": true
+    },
+    "tnc_coin_collect_gold": {
+      "id": "1579937678223220786",
+      "animated": true
+    },
+    "tnc_confetti": {
+      "id": "1579937684204290299",
+      "animated": true
+    }
+  }
+}

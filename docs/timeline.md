@@ -276,6 +276,25 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-09 (Cập nhật): Xuất bộ 48 GIF động & Animated Emoji độc quyền từ PixelFX cho Bot Discord
+- **Mục tiêu:** Xuất trọn bộ Animated Emoji (`128×128` nền trong suốt ≤ 256 KB) và Embed Thumbnail (`256×256` nền tối Discord `#2b2d31`) theo 4 bậc màu phẩm chất Albion Online (Xanh lá / Xanh dương / Tím / Vàng) cho `/objping`, Core-Bank / SP / Onboarding và Massing CTA / ZvZ.
+- **Thay đổi chính:**
+  - `scripts/export_pixelfx_discord_pack.mjs`: Script tự động render từ `pixelfx`, tự cắt khung vuông căn giữa, scale pixel sắc nét (`flags=neighbor`), tự nén đảm bảo mọi Animated Emoji ≤ 256 KB, và tạo trang xem trước `preview.html` + `contact_sheet.png` + `manifest.json`.
+  - `image/pixelfx_pack/`: 24 Animated Emojis (`emojis/`, 34.7–147.4 KB) + 24 Embed Thumbnails (`thumbnails/`) + `preview.html` + `manifest.json` + `contact_sheet.png` (đã xác minh 48/48 file bằng `ffprobe`, 0 lỗi).
+
+---
+
+## 📅 2026-12-09 (Cập nhật): Tích hợp 24 Animated Emoji (Application Emojis) & Embed Thumbnail PixelFX vào giao diện Bot (Phương án 2)
+- **Mục tiêu:** Đẩy tự động 24 Animated Emoji lên Discord Application Emojis của `TeeEnTee#7842` (miễn phí, 0 tốn slot Nitro server) và gắn trực tiếp vào nút bấm (`Button`/`Select`), text và `embed.set_thumbnail` cho `/objping`, `/massing`, `Onboarding` và `Core-Bank`.
+- **Thay đổi chính:**
+  - `scripts/upload_discord_app_emojis.py` & `bot/core/pixelfx_emoji_map.json`: Upload thành công 24/24 Animated Emoji lên App `TNT` (`1496400748492095648`) và lưu bảng ID công khai.
+  - `bot/core/pixelfx_assets.py`: Helper cung cấp `emoji_markup`, `button_emoji`, `thumbnail_url` và mapper tự động cho Objective & Massing Roles (luôn fallback an toàn về Unicode).
+  - `bot/cogs/objective_ping.py`, `bot/cogs/massing.py`, `bot/cogs/onboarding.py`, `bot/cogs/corebank.py`: Tích hợp Animated Emoji lên nút bấm/menu và Thumbnail GIF `256×256` lên Embed (giữ nguyên 100% `siphoned.py` và logic ledger CoreBank).
+  - `bot/tests/test_pixelfx_assets.py` & `bot/tests/test_reliability_anti_sleep.py`: Thêm 4 test tích hợp PixelFX và nới ngưỡng timer test Windows tránh flake (26/26 passed).
+  - Tài liệu: `docs/features/pixelfx_discord_ui.md` và lưu trữ artifacts tại `docs/tasks/2026-12-09_pixelfx_discord_ui/`.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
