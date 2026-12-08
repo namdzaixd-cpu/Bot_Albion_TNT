@@ -1,9 +1,9 @@
-name: Keep-Alive Render Bot
+name: Keep-Alive & Auto-Heal Render Bot
 
 on:
   schedule:
-    # Phút lẻ mỗi 10 phút để tránh nghẽn đầu giờ GitHub Actions
-    # Kết hợp với Self-Ping 4 phút trong bot → đảm bảo không bao giờ ngủ đông
+    # Phút lẻ mỗi 10 phút tránh nghẽn đầu giờ GitHub Actions
+    # Kết hợp Self-Ping 4 phút trong bot → chống ngủ đông & tự hồi sinh từ ngoài
     - cron: '2,12,22,32,42,52 * * * *'
   workflow_dispatch:
 
@@ -12,13 +12,113 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ping:
+  keepalive-and-heal:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Ping Bot_Albion_TNC /health
+      - name: Check /health & Auto-Heal via Render Deploy Hook
+        env:
+          BOT_HEALTH_URL: ${{ vars.BOT_HEALTH_URL || 'https://bot-albion-tnc.onrender.com/health' }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DISCORD_ALERT_WEBHOOK: ${{ secrets.DISCORD_ALERT_WEBHOOK }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          URL="${{ vars.BOT_HEALTH_URL || 'https://bot-albion-tnc.onrender.com/health' }}"
-          echo "Pinging $URL ..."
-          BODY=$(curl -fsS --max-time 45 --retry 2 --retry-delay 5 "$URL")
-          echo "Response: $BODY"
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import time
+          import urllib.error
+          import urllib.request
+
+          HEALTH_URL = os.environ["BOT_HEALTH_URL"].strip()
+          DEPLOY_HOOK = os.environ.get("RENDER_DEPLOY_HOOK_URL", "").strip()
+          ALERT_WEBHOOK = os.environ.get("DISCORD_ALERT_WEBHOOK", "").strip()
+          EVENT_NAME = os.environ.get("EVENT_NAME", "schedule")
+
+          def probe(url: str, timeout: int = 35):
+              req = urllib.request.Request(
+                  url,
+                  method="GET",
+                  headers={"User-Agent": "TNC-AutoHealer/2.0"},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=timeout) as resp:
+                      body = resp.read().decode("utf-8", errors="replace")
+                      status = getattr(resp, "status", 200)
+                      try:
+                          data = json.loads(body)
+                      except Exception:
+                          data = {"raw": body[:200]}
+                      return status, data, None
+              except urllib.error.HTTPError as exc:
+                  return exc.code, None, f"HTTP {exc.code}"
+              except Exception as exc:
+                  return 0, None, str(exc)
+
+          def is_ok(status: int, data) -> tuple[bool, str]:
+              if status != 200:
+                  return False, f"HTTP {status}"
+              if not isinstance(data, dict):
+                  return True, "HTTP 200 (non-JSON)"
+              uptime_s = float(data.get("uptime_s") or 0)
+              if data.get("healthy") is True:
+                  return True, f"healthy=true ready={data.get('ready')} latency={data.get('latency_ms')}ms rx_age={data.get('rx_age_s')}s uptime={uptime_s}s"
+              if uptime_s < 120:
+                  return True, f"warming_up uptime={uptime_s}s ready={data.get('ready')}"
+              return False, f"unhealthy ready={data.get('ready')} latency={data.get('latency_ms')} rx_age={data.get('rx_age_s')}s loop_lag={data.get('loop_lag_s')}s uptime={uptime_s}s"
+
+          def notify(message: str):
+              if not ALERT_WEBHOOK:
+                  return
+              try:
+                  req = urllib.request.Request(
+                      ALERT_WEBHOOK,
+                      data=json.dumps({"content": message}).encode("utf-8"),
+                      headers={"Content-Type": "application/json", "User-Agent": "TNC-AutoHealer/2.0"},
+                      method="POST",
+                  )
+                  urllib.request.urlopen(req, timeout=10)
+              except Exception as exc:
+                  print(f"⚠️ Không gửi được Discord alert: {exc}")
+
+          s1, d1, e1 = probe(HEALTH_URL)
+          ok1, msg1 = (False, e1) if e1 else is_ok(s1, d1)
+          print(f"[Probe 1] ok={ok1} | {msg1}")
+          if ok1:
+              raise SystemExit(0)
+
+          print("⏳ Phát hiện bất thường — chờ 25s kiểm tra xác nhận lần 2...")
+          time.sleep(25)
+
+          s2, d2, e2 = probe(HEALTH_URL)
+          ok2, msg2 = (False, e2) if e2 else is_ok(s2, d2)
+          print(f"[Probe 2] ok={ok2} | {msg2}")
+          if ok2:
+              print("✅ Bot đã tự hồi phục ở lần kiểm tra 2.")
+              raise SystemExit(0)
+
+          # Tự giãn cooldown 20 phút (nhịp :02, :22, :42) trừ khi bấm chạy tay
+          now_min = datetime.datetime.now(datetime.timezone.utc).minute
+          in_heal_slot = (EVENT_NAME == "workflow_dispatch") or ((now_min // 10) % 2 == 0)
+
+          if DEPLOY_HOOK and in_heal_slot:
+              try:
+                  req = urllib.request.Request(
+                      DEPLOY_HOOK,
+                      method="POST",
+                      data=b"",
+                      headers={"User-Agent": "TNC-AutoHealer/2.0"},
+                  )
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      print(f"🚑 Đã kích Render Deploy Hook tự hồi sinh container (HTTP {resp.status})!")
+                  notify(f"🚑 **[Auto-Heal]** Bot gặp sự cố (`{msg2}`) — đã tự động kích **Render Deploy Hook** để khởi động lại container sạch.")
+              except Exception as exc:
+                  print(f"❌ Gọi Render Deploy Hook thất bại: {exc}")
+                  notify(f"🚨 **[Auto-Heal]** Bot gặp sự cố (`{msg2}`) và gọi Render Deploy Hook thất bại: `{exc}`")
+          elif DEPLOY_HOOK:
+              print("⏸️ Đang trong cửa sổ cooldown 20 phút — bỏ qua kích Deploy Hook nhịp này để chống lặp.")
+          else:
+              print("ℹ️ Chưa cấu hình secret RENDER_DEPLOY_HOOK_URL — chỉ cảnh báo, Watchdog bên trong bot vẫn tự xử lý.")
+              notify(f"⚠️ **[Keep-Alive]** Phát hiện bot bất thường (`{msg2}`). Thêm secret `RENDER_DEPLOY_HOOK_URL` để bật tự động redeploy từ bên ngoài.")
+          PY

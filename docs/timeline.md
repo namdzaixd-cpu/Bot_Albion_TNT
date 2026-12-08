@@ -255,21 +255,36 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-09: Nâng cấp Kiến Trúc Zero-Touch Self-Healing Toàn Diện (Phương án B)
+- **Mục tiêu:** Tự động phát hiện và tự chữa lành khép kín 24/7 (từ bên trong bot lẫn bên ngoài Render) mà người dùng không cần theo dõi hay thao tác thủ công.
+- **Thay đổi chính:**
+  - `Bot_Albion_TNC/bot/main.py`: Nâng cấp OS-thread Watchdog lên **3 tầng + phục hồi 2 nấc** (đọc trực tiếp `ws._keep_alive._last_recv/_last_ack` phát hiện WebSocket half-open zombie → Nấc 1 Soft Heal đóng/nối lại WebSocket ở 180s → Nấc 2 Hard Restart ở 300s); bổ sung **Smart Slash Sync** (cache SHA-256 hash vào `tnc_command_sync_v1.json` để bỏ qua `tree.sync` khi lệnh không đổi, tránh 429); bổ sung **Stale Component Auto-Recovery** (`on_interaction` tự phản hồi ephemeral cho nút/menu cũ sau 1.8s thay vì để Discord treo *"Ứng dụng không phản hồi"*).
+  - `Bot_Albion_TNC/bot/core/webserver.py`: Mở rộng `GET/HEAD /health` trả thêm `healthy`, `rx_age_s`, `loop_lag_s`, `soft_heals`.
+  - `.github/workflows/keepalive.yml`: Nâng cấp thành **External Auto-Healer** (xác nhận 2 nhịp cách nhau 25s; tự gọi `RENDER_DEPLOY_HOOK_URL` có cooldown 20 phút + cảnh báo `DISCORD_ALERT_WEBHOOK` khi bot chết/kẹt).
+  - `.github/workflows/keep-actions-active.yml`: Tự ghi `.github/keepalive-pulse` (`[skip ci]`) ngày mùng 1 hàng tháng chống GitHub tắt cron sau 60 ngày không có commit mới.
+  - `scripts/keepalive-worker/worker.js`: Đồng bộ logic Auto-Healer và sửa comment cú pháp ES module.
+  - `TNC-Chatbot`: Đồng bộ đầy đủ Watchdog 3 tầng + Soft/Hard Heal + Smart Slash Sync + Stale Component Recovery + `/health` mở rộng trên `bot/main.py`, `bot/core/webserver.py` và `tests/test_reliability.py`.
+  - **Kiểm thử & Tài liệu:** 143 passed / 0 failed trên `Bot_Albion_TNC` (+5 test mới), 13/13 passed trên `TNC-Chatbot`; cập nhật `docs/features/bot_reliability_anti_sleep.md` và lưu trữ artifacts tại `docs/tasks/2026-12-09_zero_touch_self_healing/`.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot chính `Bot_Albion_TNC` (`TeeEnTee#7842`) đã được gia cố toàn diện chống Render ngủ đông (Self-Ping 4 phút + GitHub Actions Keep-Alive 10 phút + mẫu Cloudflare Worker) và chống treo/câm (OS-thread Watchdog bắt `NaN`/`inf`/disconnect/loop-freeze, Flask `daemon=True`, DB `threading.local()` loại bỏ `Errno 11`, batch Sync, global `tree.on_error`, HTTP timeouts).
-- Bot phụ `TNC-Chatbot` đã được đồng bộ các bản sửa lỗi tương tự về code; riêng dịch vụ Render của `TNC-Chatbot` hiện đang ngừng đập tim từ 20/08/2026 (cần kiểm tra/bật lại service và biến env trên tài khoản Render riêng nếu user muốn dùng `/tnclab` hoặc AI Chatbot).
+- Bot chính `Bot_Albion_TNC` (`TeeEnTee#7842`) đã chạy kiến trúc **Zero-Touch Self-Healing Toàn Diện**:
+  - **Chống ngủ đông:** Self-Ping 4 phút trong bot + GitHub Actions Keep-Alive 10 phút + workflow `keep-actions-active.yml` chống tắt cron 60 ngày + mẫu Cloudflare Worker dự phòng.
+  - **Tự chữa lành từ trong & ngoài:** Watchdog 3 tầng (Event Loop + Gateway + `KeepAliveHandler._last_recv/_last_ack`), phục hồi 2 nấc (Soft Heal 180s → Hard Restart 300s), Smart Slash Sync chống 429, Stale Component Auto-Recovery, DB `threading.local()` chống `Errno 11`, External Auto-Healer qua `RENDER_DEPLOY_HOOK_URL` (cooldown 20 phút).
+- Bot phụ `TNC-Chatbot` đã đồng bộ đầy đủ code Self-Healing (lưu ý service Render riêng của `TNC-Chatbot` đang tắt từ 20/08/2026, khi bật lại sẽ chạy bản mới ngay).
 - **Siphoned Points (`siphoned.py`)**, `JOY`, `JS-Albion-Online-Scan`, và 2 file WIP chưa commit của user (`bot/cogs/werewolf.py`, `bot/tests/test_werewolf_logic.py`) được giữ nguyên 100%.
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- Theo dõi độ ổn định thực tế của `Bot_Albion_TNC` trên Render sau bản hardening (kiểm tra `/health`, `system_logs` sạch `Errno 11`, heartbeat liên tục 24/7).
-- Tùy chọn: nếu muốn thêm lớp dự phòng thứ 3 ngoài GitHub, có thể dán `scripts/keepalive-worker/worker.js` lên Cloudflare Workers miễn phí.
-- Nếu user bật lại `TNC-Chatbot` trên Render, cấu hình env `LAB_DISCORD_*` trên Vercel và `DASHBOARD_URL`, `WEBHOOK_SECRET`, `DISCORD_CLIENT_ID` trên Render để test `/tnclab`.
+- User có thể dán **1 lần duy nhất** Secret `RENDER_DEPLOY_HOOK_URL` (và tùy chọn `DISCORD_ALERT_WEBHOOK`) trong GitHub Repository Settings → Secrets and variables → Actions để kích hoạt nốt lớp tự động ép Render redeploy khi tầng hạ tầng Render kẹt cứng.
+- Không cần thêm thao tác bảo trì định kỳ nào khác.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
-- Kiểm tra Python: `python -m compileall -q bot` và `python -m pytest bot/tests -v` (lưu ý máy local đang có `gTTS 2.2.4`, CI/Render cài `gTTS>=2.5,<3`).
-- Kiểm tra nhanh trạng thái live production: `GET https://bot-albion-tnc.onrender.com/health` và truy vấn `json_storage` (`tnc_bot_status.json`) + `system_logs` trên Supabase.
+- Kiểm tra Python: `python -m compileall -q bot` và `python -m pytest bot/tests -v` (lưu ý máy local cài `gTTS 2.2.4`, CI/Render cài `gTTS>=2.5,<3`).
+- Kiểm tra live production: `GET https://bot-albion-tnc.onrender.com/health` (xem `healthy`, `ready`, `rx_age_s`, `loop_lag_s`, `soft_heals`, `uptime_s`) và bảng `json_storage` / `system_logs` trên Supabase.
+- Nếu cần ép sync lại toàn bộ slash commands thủ công mà không đổi chữ ký lệnh: đặt env `FORCE_COMMAND_SYNC=1` trên Render.
 - **TUYỆT ĐỐI KHÔNG** khởi động bot thật ở local (`python bot/main.py`) vì bot đang chạy 24/7 trên Render.
 - **TUYỆT ĐỐI KHÔNG** đụng code trong `JOY`, `JS-Albion-Online-Scan`, hoặc logic ghi `siphoned.py` trừ khi user yêu cầu rõ ràng.
 - Tuân thủ quy trình làm việc (bàn thiết kế -> chốt -> plan -> chốt -> code) và SBI Compliance Policy.

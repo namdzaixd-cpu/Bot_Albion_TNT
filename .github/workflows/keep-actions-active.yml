@@ -1,0 +1,29 @@
+name: Keep GitHub Actions Active
+
+on:
+  schedule:
+    # Chạy 1 lần vào ngày mùng 1 hàng tháng (03:00 UTC = 10:00 VN)
+    # Chống GitHub tự tắt scheduled workflows sau 60 ngày không có commit mới
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ghi nhịp giữ lịch cron hoạt động
+        run: |
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/keepalive-pulse
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive-pulse
+          if ! git diff --cached --quiet; then
+            git commit -m "bảo_trì: giữ lịch GitHub Actions hoạt động [skip ci]"
+            git push
+          fi

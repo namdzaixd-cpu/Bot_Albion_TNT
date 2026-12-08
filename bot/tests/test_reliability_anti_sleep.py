@@ -313,3 +313,177 @@ def test_system_logger_caps_queue_size():
         str(system_logger.SystemLogger.MAX_QUEUE_SIZE + 99)
     )
     system_logger.SystemLogger.log_queue.clear()
+
+
+# ------------------------------------------- zero-touch self-healing (Phase B)
+
+
+def test_health_endpoint_detects_half_open_zombie_via_rx_age(monkeypatch):
+    client = webserver.app.test_client()
+    now_pc = time.perf_counter()
+
+    # Healthy live WebSocket (last ACK 5s ago)
+    healthy_bot = SimpleNamespace(
+        is_ready=lambda: True,
+        latency=0.12,
+        _gateway_disconnected_since=None,
+        _health_metrics={"loop_lag_s": 0.02, "soft_heals": 1},
+        ws=SimpleNamespace(_keep_alive=SimpleNamespace(_last_recv=now_pc - 5.0, _last_ack=now_pc - 5.0)),
+    )
+    monkeypatch.setattr(webserver, "bot_instance", healthy_bot)
+    d_ok = client.get("/health").get_json()
+    assert d_ok["healthy"] is True
+    assert d_ok["soft_heals"] == 1
+    assert d_ok["rx_age_s"] is not None and d_ok["rx_age_s"] < 15
+
+    # Half-open zombie (ready=True, finite latency, but 210s silent socket!)
+    zombie_bot = SimpleNamespace(
+        is_ready=lambda: True,
+        latency=0.12,
+        _gateway_disconnected_since=None,
+        _health_metrics={"loop_lag_s": 0.02, "soft_heals": 0},
+        ws=SimpleNamespace(_keep_alive=SimpleNamespace(_last_recv=now_pc - 210.0, _last_ack=now_pc - 210.0)),
+    )
+    monkeypatch.setattr(webserver, "bot_instance", zombie_bot)
+    d_zombie = client.get("/health").get_json()
+    assert d_zombie["ready"] is True
+    assert d_zombie["healthy"] is False
+    assert d_zombie["rx_age_s"] >= 209.0
+
+
+def test_watchdog_soft_heal_recovers_without_hard_restart(monkeypatch):
+    restarts = []
+    soft_heals = []
+    monkeypatch.setattr(bot_main, "_trigger_restart", restarts.append)
+
+    stop = threading.Event()
+    state = {"ready": False, "ticks": 0}
+
+    def fake_soft_heal(target_bot):
+        soft_heals.append(True)
+        # Simulate soft heal restoring gateway health
+        state["ready"] = True
+        return True
+
+    monkeypatch.setattr(bot_main, "_attempt_soft_heal", fake_soft_heal)
+
+    def fake_call_soon(fn):
+        fn()
+        state["ticks"] += 1
+        if state["ticks"] >= 6:
+            stop.set()
+
+    fake_bot = SimpleNamespace(
+        loop=SimpleNamespace(call_soon_threadsafe=fake_call_soon),
+        is_closed=lambda: False,
+        is_ready=lambda: state["ready"],
+        latency=0.05,
+        _gateway_disconnected_since=None,
+        _health_metrics={"loop_lag_s": 0.0, "rx_age_s": None, "healthy": False, "soft_heals": 0},
+    )
+    bot_main._gateway_watchdog_loop(
+        fake_bot, stop, check_interval=0.02, dead_threshold=0.04, hard_threshold=0.20
+    )
+    assert len(soft_heals) == 1
+    assert fake_bot._health_metrics["soft_heals"] == 1
+    assert restarts == []
+
+
+def test_watchdog_escalates_from_soft_heal_to_hard_restart(monkeypatch):
+    restarts = []
+    soft_heals = []
+    monkeypatch.setattr(bot_main, "_trigger_restart", restarts.append)
+    monkeypatch.setattr(bot_main, "_attempt_soft_heal", lambda tb: (soft_heals.append(True) or True))
+
+    fake_bot = SimpleNamespace(
+        loop=SimpleNamespace(call_soon_threadsafe=lambda fn: fn()),
+        is_closed=lambda: False,
+        is_ready=lambda: False,
+        latency=0.05,
+        _gateway_disconnected_since=None,
+        _health_metrics={"loop_lag_s": 0.0, "rx_age_s": None, "healthy": False, "soft_heals": 0},
+    )
+    stop = threading.Event()
+    bot_main._gateway_watchdog_loop(
+        fake_bot, stop, check_interval=0.02, dead_threshold=0.04, hard_threshold=0.09
+    )
+    assert len(soft_heals) == 1
+    assert len(restarts) == 1
+    assert "Gateway Discord" in restarts[0]
+
+
+def test_smart_slash_sync_skips_when_signature_unchanged(monkeypatch):
+    monkeypatch.delenv("FORCE_COMMAND_SYNC", raising=False)
+    stored = {}
+
+    async def fake_load(path, default):
+        return stored.get("data", default())
+
+    async def fake_save(data, path):
+        stored["data"] = dict(data)
+        return True
+
+    monkeypatch.setattr(bot_main, "load_json_async", fake_load)
+    monkeypatch.setattr(bot_main, "save_json_async", fake_save)
+
+    class FakeCmd:
+        def __init__(self, name):
+            self.name = name
+
+        def to_dict(self, tree=None):
+            return {"name": self.name, "type": 1}
+
+    cmds = [FakeCmd("ping"), FakeCmd("aboutme")]
+    sync_calls = []
+
+    async def fake_sync(*, guild):
+        sync_calls.append(guild.id)
+        return cmds
+
+    fake_tree = SimpleNamespace(
+        get_commands=lambda *, guild: list(cmds),
+        sync=fake_sync,
+    )
+    fake_bot = SimpleNamespace(tree=fake_tree)
+    guild = discord.Object(id=12345)
+
+    async def run():
+        # 1st boot: no cache -> must sync
+        assert await bot_main._sync_commands_if_needed(fake_bot, guild) is True
+        assert len(sync_calls) == 1
+
+        # 2nd boot: identical commands -> skipped!
+        assert await bot_main._sync_commands_if_needed(fake_bot, guild) is False
+        assert len(sync_calls) == 1
+
+        # 3rd boot: command added -> must sync again!
+        cmds.append(FakeCmd("newcmd"))
+        assert await bot_main._sync_commands_if_needed(fake_bot, guild) is True
+        assert len(sync_calls) == 2
+
+        # 4th boot: FORCE_COMMAND_SYNC=1 -> must sync even if unchanged!
+        monkeypatch.setenv("FORCE_COMMAND_SYNC", "1")
+        assert await bot_main._sync_commands_if_needed(fake_bot, guild) is True
+        assert len(sync_calls) == 3
+
+    asyncio.run(run())
+
+
+def test_stale_component_auto_recovery_only_replies_when_unhandled():
+    async def run():
+        # Handled interaction -> does NOT send fallback
+        handled = SimpleNamespace(
+            response=SimpleNamespace(is_done=lambda: True, send_message=mock.AsyncMock()),
+        )
+        assert await bot_main._handle_stale_component(handled, grace_seconds=0.01) is False
+        handled.response.send_message.assert_not_awaited()
+
+        # Stale unhandled button -> sends ephemeral guidance
+        stale = SimpleNamespace(
+            response=SimpleNamespace(is_done=lambda: False, send_message=mock.AsyncMock()),
+        )
+        assert await bot_main._handle_stale_component(stale, grace_seconds=0.01) is True
+        stale.response.send_message.assert_awaited_once()
+        assert stale.response.send_message.await_args.kwargs.get("ephemeral") is True
+
+    asyncio.run(run())
