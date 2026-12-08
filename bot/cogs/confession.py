@@ -628,10 +628,11 @@ class ConfessionCog(commands.Cog):
         cooldown = int(cfg.get("cooldown_seconds", DEFAULT_COOLDOWN_SECONDS) or 0)
         now = time.monotonic()
         if cooldown > 0 and not is_confession_owner(interaction.user.id, cfg):
-            last_ts = self._post_cooldowns.get(interaction.user.id, 0.0)
-            wait_left = int(cooldown - (now - last_ts))
-            if wait_left > 0:
-                return False, f"⏳ Bạn vừa gửi bài gần đây. Vui lòng chờ **{wait_left} giây** nữa nhé."
+            last_ts = self._post_cooldowns.get(interaction.user.id)
+            if last_ts is not None:
+                wait_left = int(cooldown - (now - last_ts))
+                if wait_left > 0:
+                    return False, f"⏳ Bạn vừa gửi bài gần đây. Vui lòng chờ **{wait_left} giây** nữa nhé."
 
         upload_file: Optional[discord.File] = None
         attachment_filename: Optional[str] = None

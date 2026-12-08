@@ -268,6 +268,14 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-09 (Cập nhật): Sửa lỗi cooldown Confession trên VM/container mới khởi động (CI xanh 3/3)
+- **Mục tiêu:** Khắc phục lỗi làm đỏ CI `python-bot` (`2/3`) trên các GitHub Actions runner vừa khởi động (`time.monotonic() < 300s`) và lỗi dính cooldown oan bài Confession đầu tiên ngay sau khi container mới boot.
+- **Thay đổi chính:**
+  - `bot/cogs/confession.py`: Đổi `last_ts = self._post_cooldowns.get(interaction.user.id, 0.0)` thành `.get(interaction.user.id)` và chỉ kiểm tra cooldown khi `last_ts is not None`.
+  - `bot/tests/test_confession.py`: Bổ sung `test_first_post_succeeds_when_vm_monotonic_uptime_below_cooldown` giả lập `time.monotonic() = 10.0` (9/9 passed).
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án

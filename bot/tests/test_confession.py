@@ -380,3 +380,60 @@ def test_dm_claim_lookup_and_silence_for_strangers(monkeypatch):
             assert "Góp ý CTA" in list_embed.description
 
     asyncio.run(run())
+
+
+def test_first_post_succeeds_when_vm_monotonic_uptime_below_cooldown(monkeypatch):
+    """Đảm bảo trên VM/container mới boot (time.monotonic() < 300s), bài đầu không bị dính cooldown oan."""
+    monkeypatch.delenv("CONFESSION_OWNER_ID", raising=False)
+    monkeypatch.setattr(cfs.time, "monotonic", lambda: 10.0)
+
+    async def run():
+        stored = cfs._default_config()
+        stored["owner_id"] = 777
+        stored["forum_channel_id"] = 5000
+        stored["cooldown_seconds"] = 300
+
+        bot = mock.Mock()
+        bot.get_user.return_value = mock.Mock(send=mock.AsyncMock())
+        cog = cfs.ConfessionCog(bot)
+
+        fake_thread = SimpleNamespace(id=8099, mention="<#8099>", jump_url="https://discord.com/channels/1/8099")
+        forum = mock.Mock(spec=discord.ForumChannel)
+        forum.id = 5000
+        forum.available_tags = []
+        forum.create_thread = mock.AsyncMock(
+            return_value=SimpleNamespace(thread=fake_thread, message=SimpleNamespace(id=9099))
+        )
+        guild = mock.Mock()
+        guild.get_channel.return_value = forum
+        inter = mock.Mock(guild=guild, user=SimpleNamespace(id=456, mention="<@456>"))
+
+        async def fake_load(path, default_factory):
+            return copy.deepcopy(stored)
+
+        async def fake_save(data, path):
+            stored.clear()
+            stored.update(data)
+
+        with (
+            mock.patch.object(cfs, "load_json_async", side_effect=fake_load),
+            mock.patch.object(cfs, "save_json_async", side_effect=fake_save),
+        ):
+            ok1, _ = await cog.create_confession_post(
+                interaction=inter,
+                category_key="confession",
+                title="Bài đầu trên VM mới boot",
+                content="Nội dung kiểm thử uptime thấp.",
+            )
+            assert ok1 is True
+
+            ok2, msg2 = await cog.create_confession_post(
+                interaction=inter,
+                category_key="confession",
+                title="Bài thứ hai ngay lập tức",
+                content="Phải dính cooldown 300s.",
+            )
+            assert ok2 is False
+            assert "giây" in msg2
+
+    asyncio.run(run())
