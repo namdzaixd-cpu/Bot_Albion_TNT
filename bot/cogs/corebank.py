@@ -536,19 +536,20 @@ class CoreBankCog(commands.Cog):
             return
         api_url = f"https://unbelievaboat.com/api/v1/guilds/{guild_id}/users/{recipient_id}"
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.patch(
-                    api_url,
-                    headers={"Authorization": token},
-                    json={"bank": amount, "reason": f"CoreBank: {core_name}"},
-                ) as response:
-                    if response.status not in (200, 204):
-                        await self._transition(credit_key, "pending", "unknown")
-                        await channel.send(
-                            f"⚠️ UnbelievaBoat trả HTTP {response.status}; khoản Core đang chờ đối soát, không tự gửi lại.",
-                            reference=message,
-                        )
-                        return
+            async with asyncio.timeout(15):
+                async with aiohttp.ClientSession() as session:
+                    async with session.patch(
+                        api_url,
+                        headers={"Authorization": token},
+                        json={"bank": amount, "reason": f"CoreBank: {core_name}"},
+                    ) as response:
+                        if response.status not in (200, 204):
+                            await self._transition(credit_key, "pending", "unknown")
+                            await channel.send(
+                                f"⚠️ UnbelievaBoat trả HTTP {response.status}; khoản Core đang chờ đối soát, không tự gửi lại.",
+                                reference=message,
+                            )
+                            return
         except Exception as exc:
             try:
                 await self._transition(credit_key, "pending", "unknown")
@@ -636,20 +637,21 @@ class CoreBankCog(commands.Cog):
         recipient_id = entry["recipient_id"]
         api_url = f"https://unbelievaboat.com/api/v1/guilds/{entry['guild_id']}/users/{recipient_id}"
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.patch(
-                    api_url,
-                    headers={"Authorization": token},
-                    json={"bank": -amount, "reason": f"CoreBank Revert: {entry['core_name']}"},
-                ) as response:
-                    if response.status not in (200, 204):
-                        await self._transition(credit_key, "reverting", "refund_unknown")
-                        if message:
-                            await channel.send(
-                                f"⚠️ UnbelievaBoat trả HTTP {response.status}; hoàn Core chờ đối soát, không tự gửi lại.",
-                                reference=message,
-                            )
-                        return
+            async with asyncio.timeout(15):
+                async with aiohttp.ClientSession() as session:
+                    async with session.patch(
+                        api_url,
+                        headers={"Authorization": token},
+                        json={"bank": -amount, "reason": f"CoreBank Revert: {entry['core_name']}"},
+                    ) as response:
+                        if response.status not in (200, 204):
+                            await self._transition(credit_key, "reverting", "refund_unknown")
+                            if message:
+                                await channel.send(
+                                    f"⚠️ UnbelievaBoat trả HTTP {response.status}; hoàn Core chờ đối soát, không tự gửi lại.",
+                                    reference=message,
+                                )
+                            return
         except Exception as exc:
             try:
                 await self._transition(credit_key, "reverting", "refund_unknown")

@@ -1,0 +1,24 @@
+name: Keep-Alive Render Bot
+
+on:
+  schedule:
+    # Phút lẻ mỗi 10 phút để tránh nghẽn đầu giờ GitHub Actions
+    # Kết hợp với Self-Ping 4 phút trong bot → đảm bảo không bao giờ ngủ đông
+    - cron: '2,12,22,32,42,52 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: keepalive-render-bot
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Bot_Albion_TNC /health
+        run: |
+          URL="${{ vars.BOT_HEALTH_URL || 'https://bot-albion-tnc.onrender.com/health' }}"
+          echo "Pinging $URL ..."
+          BODY=$(curl -fsS --max-time 45 --retry 2 --retry-delay 5 "$URL")
+          echo "Response: $BODY"

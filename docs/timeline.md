@@ -236,19 +236,40 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-08: Xử lý triệt để lỗi Render ngủ đông & "Bot không phản hồi" (Đa lớp Keep-Alive + OS-Thread Watchdog + Thread-Safe DB)
+- **Mục tiêu:** Khắc phục triệt để các nguyên nhân khiến bot chính ngủ đông dài hạn trên Render (5 tiếng ngày 05/12, 51 tiếng 06–08/12) và các lỗi khiến bot câm/không phản hồi trên Discord, đồng bộ hardening cho cả `Bot_Albion_TNC` và `TNC-Chatbot`.
+- **Nguyên nhân gốc rễ phát hiện được:**
+  1. `Bot_Albion_TNC/bot/core/webserver.py` thiếu self-ping và endpoint `/health`; Flask chạy non-daemon (`daemon=False`) dễ tạo zombie process khi `bot.run()` crash; hardcode `port=5000` thay vì đọc `PORT`.
+  2. Watchdog trong `Bot_Albion_TNC/bot/main.py` chạy trên chính event loop, chỉ check `bot.latency == float("inf")` (bỏ sót `float("nan")` khi `bot.ws is None`), và viết sai tên event `on_resume` thay vì `on_resumed`.
+  3. `bot/core/db.py` dùng chung 1 synchronous `supabase.Client` (`httpx` HTTP/2) cho nhiều worker thread `asyncio.to_thread`, gây lỗi `[Errno 11] Resource temporarily unavailable` liên tục; `sync.py` gửi hàng trăm request rời rạc mỗi lần `on_ready` và khi Statbot cập nhật kênh.
+  4. Thiếu global `bot.tree.on_error` và thiếu timeout HTTP cho `SystemLogger`, `onboarding.py`, `corebank.py`.
+- **Thay đổi chính:**
+  - `Bot_Albion_TNC/bot/core/webserver.py`: Thêm `GET/HEAD /health` JSON, đọc `PORT` env, đặt `daemon=True`, thêm `_self_ping` mỗi 4 phút (`SELF_PING_URL` / `RENDER_EXTERNAL_URL` / `RENDER_EXTERNAL_HOSTNAME`).
+  - `Bot_Albion_TNC/bot/main.py`: Nâng cấp OS-thread Watchdog giám sát đồng thời Event Loop & Discord Gateway (`not math.isfinite(bot.latency)` + `on_disconnect`/`on_connect`/`on_resumed`/`on_ready`) kèm fallback `os._exit(1)`, bọc `try/except` cho `tree.sync`, thêm global `bot.tree.error`.
+  - `Bot_Albion_TNC/bot/core/db.py`: Dùng `threading.local()` tách client theo từng worker thread + tự reset client khi lỗi transport/socket.
+  - `Bot_Albion_TNC/bot/cogs/sync.py`: Batch upsert 1 lần khi khởi động + bỏ qua update không đổi dữ liệu.
+  - `Bot_Albion_TNC/bot/core/system_logger.py`, `bot/cogs/onboarding.py`, `bot/cogs/corebank.py`: Giới hạn `log_queue` tối đa 500 dòng, `finally:` cho `_is_consuming`, gắn timeout HTTP 10s–15s (giữ nguyên ledger CoreBank).
+  - `.github/workflows/keepalive.yml` & `scripts/keepalive-worker/`: Thêm lớp ping ngoài Render mỗi 10 phút bằng GitHub Actions (repo Public, \$0) và mẫu Cloudflare Worker dự phòng lớp 3.
+  - `TNC-Chatbot`: Đồng bộ sửa `bot/core/webserver.py`, `bot/main.py`, `bot/core/db.py` + `tests/test_reliability.py`.
+  - **Kiểm thử & Tài liệu:** `bot/tests/test_reliability_anti_sleep.py` (12 test mới; 138 passed / 0 failed trên `Bot_Albion_TNC`, 12/12 passed trên `TNC-Chatbot`), `docs/features/bot_reliability_anti_sleep.md`, `docs/tasks/2026-12-08_bot_reliability_anti_sleep/`.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot chính `Bot_Albion_TNC` đã trả về nguyên trạng 100% với các Cogs: `about`, `alo_tts`, `confession`, `corebank`, `guildcheck`, `lastseen`, `massing`, `objective_ping`, `onboarding`, `sbi_announcements`, `siphoned`, `sync`, `utc_clock`.
-- Cog thử nghiệm `/tnclab` đã được di dời hoàn toàn sang repo `NDZ/TNC-Chatbot` (`bot/cogs/wow_lab.py`), dùng chung các route cô lập trên `web_dashboard` (Vercel) thông qua bộ biến env riêng `LAB_DISCORD_*`.
-- **Siphoned Points (`siphoned.py`)**, `JOY`, và `JS-Albion-Online-Scan` được giữ nguyên 100% không sửa đổi.
+- Bot chính `Bot_Albion_TNC` (`TeeEnTee#7842`) đã được gia cố toàn diện chống Render ngủ đông (Self-Ping 4 phút + GitHub Actions Keep-Alive 10 phút + mẫu Cloudflare Worker) và chống treo/câm (OS-thread Watchdog bắt `NaN`/`inf`/disconnect/loop-freeze, Flask `daemon=True`, DB `threading.local()` loại bỏ `Errno 11`, batch Sync, global `tree.on_error`, HTTP timeouts).
+- Bot phụ `TNC-Chatbot` đã được đồng bộ các bản sửa lỗi tương tự về code; riêng dịch vụ Render của `TNC-Chatbot` hiện đang ngừng đập tim từ 20/08/2026 (cần kiểm tra/bật lại service và biến env trên tài khoản Render riêng nếu user muốn dùng `/tnclab` hoặc AI Chatbot).
+- **Siphoned Points (`siphoned.py`)**, `JOY`, `JS-Albion-Online-Scan`, và 2 file WIP chưa commit của user (`bot/cogs/werewolf.py`, `bot/tests/test_werewolf_logic.py`) được giữ nguyên 100%.
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
-- User sẽ cấu hình biến môi trường `LAB_DISCORD_CLIENT_ID`, `LAB_DISCORD_CLIENT_SECRET`, `NEXT_PUBLIC_LAB_DISCORD_CLIENT_ID` (của App `TNC-Chatbot`) trên Vercel và `DASHBOARD_URL`, `WEBHOOK_SECRET`, `DISCORD_CLIENT_ID` trên Render của `TNC-Chatbot`, sau đó gõ `/tnclab setup` để test 3 kênh thử nghiệm an toàn hoàn toàn tách khỏi bot chính.
+- Theo dõi độ ổn định thực tế của `Bot_Albion_TNC` trên Render sau bản hardening (kiểm tra `/health`, `system_logs` sạch `Errno 11`, heartbeat liên tục 24/7).
+- Tùy chọn: nếu muốn thêm lớp dự phòng thứ 3 ngoài GitHub, có thể dán `scripts/keepalive-worker/worker.js` lên Cloudflare Workers miễn phí.
+- Nếu user bật lại `TNC-Chatbot` trên Render, cấu hình env `LAB_DISCORD_*` trên Vercel và `DASHBOARD_URL`, `WEBHOOK_SECRET`, `DISCORD_CLIENT_ID` trên Render để test `/tnclab`.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
-- Khi kiểm tra Python: dùng `python -m compileall -q bot` và `python -m pytest bot/tests -v`.
-- Khi kiểm tra Web Dashboard: dùng `npx tsc --noEmit --incremental false`, `node --test tests/activityAuth.test.mjs tests/clientSaveQueue.test.mjs`, và `npm run build` trong `web_dashboard/`.
+- Kiểm tra Python: `python -m compileall -q bot` và `python -m pytest bot/tests -v` (lưu ý máy local đang có `gTTS 2.2.4`, CI/Render cài `gTTS>=2.5,<3`).
+- Kiểm tra nhanh trạng thái live production: `GET https://bot-albion-tnc.onrender.com/health` và truy vấn `json_storage` (`tnc_bot_status.json`) + `system_logs` trên Supabase.
 - **TUYỆT ĐỐI KHÔNG** khởi động bot thật ở local (`python bot/main.py`) vì bot đang chạy 24/7 trên Render.
 - **TUYỆT ĐỐI KHÔNG** đụng code trong `JOY`, `JS-Albion-Online-Scan`, hoặc logic ghi `siphoned.py` trừ khi user yêu cầu rõ ràng.
 - Tuân thủ quy trình làm việc (bàn thiết kế -> chốt -> plan -> chốt -> code) và SBI Compliance Policy.

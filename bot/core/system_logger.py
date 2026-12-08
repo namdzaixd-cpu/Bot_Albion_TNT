@@ -35,6 +35,7 @@ class SupabaseLogInterceptor:
 
 
 class SystemLogger:
+    MAX_QUEUE_SIZE = 500
     log_queue = []
     _task = None
     _is_consuming = False
@@ -44,7 +45,11 @@ class SystemLogger:
         # Tự động nâng cấp level lên ERROR nếu phát hiện dấu hiệu lỗi
         if "Traceback (most recent call last)" in message or "Exception:" in message or "Error:" in message:
             level = "ERROR"
-            
+
+        if len(cls.log_queue) >= cls.MAX_QUEUE_SIZE:
+            # Giới hạn bộ nhớ chống OOM nếu Supabase hoặc mạng bị đứt lâu
+            del cls.log_queue[: len(cls.log_queue) - cls.MAX_QUEUE_SIZE + 1]
+
         cls.log_queue.append({
             "level": level,
             "module": module,
@@ -54,9 +59,12 @@ class SystemLogger:
 
     @classmethod
     def start(cls, bot):
-        sys.stdout = SupabaseLogInterceptor(sys.stdout, "INFO")
-        sys.stderr = SupabaseLogInterceptor(sys.stderr, "ERROR")
-        cls._task = bot.loop.create_task(cls.consume_logs())
+        if not isinstance(sys.stdout, SupabaseLogInterceptor):
+            sys.stdout = SupabaseLogInterceptor(sys.stdout, "INFO")
+        if not isinstance(sys.stderr, SupabaseLogInterceptor):
+            sys.stderr = SupabaseLogInterceptor(sys.stderr, "ERROR")
+        if cls._task is None or cls._task.done():
+            cls._task = bot.loop.create_task(cls.consume_logs())
 
     @classmethod
     async def consume_logs(cls):
@@ -70,31 +78,32 @@ class SystemLogger:
             cls.log_queue.clear()
 
             cls._is_consuming = True
-            
             try:
-                # Gửi theo mảng để tối ưu API call
-                _, err = await async_execute(lambda c: c.table("system_logs").insert(batch))
-                if err:
-                    # Không print ở đây để tránh infinite loop qua interceptor
-                    pass
-            except Exception:
-                pass # Silently ignore để không tạo ra infinite loop
-
-            # Lọc các lỗi ERROR để bắn Webhook
-            errors = [item for item in batch if item["level"] == "ERROR"]
-            if errors and LOG_WEBHOOK_URL:
                 try:
-                    async with aiohttp.ClientSession() as session:
-                        for error in errors:
-                            msg = error["message"]
-                            if len(msg) > 1900:
-                                msg = msg[:1900] + "..."
-                            
-                            payload = {
-                                "content": f"🚨 **[HỆ THỐNG BÁO LỖI]**\n```\n{msg}\n```"
-                            }
-                            await session.post(LOG_WEBHOOK_URL, json=payload)
+                    # Gửi theo mảng để tối ưu API call
+                    _, err = await async_execute(lambda c: c.table("system_logs").insert(batch))
+                    if err:
+                        # Không print ở đây để tránh infinite loop qua interceptor
+                        pass
                 except Exception:
-                    pass
-            
-            cls._is_consuming = False
+                    pass  # Silently ignore để không tạo ra infinite loop
+
+                # Lọc các lỗi ERROR để bắn Webhook
+                errors = [item for item in batch if item["level"] == "ERROR"]
+                if errors and LOG_WEBHOOK_URL:
+                    try:
+                        timeout = aiohttp.ClientTimeout(total=10)
+                        async with aiohttp.ClientSession(timeout=timeout) as session:
+                            for error in errors:
+                                msg = error["message"]
+                                if len(msg) > 1900:
+                                    msg = msg[:1900] + "..."
+
+                                payload = {
+                                    "content": f"🚨 **[HỆ THỐNG BÁO LỖI]**\n```\n{msg}\n```"
+                                }
+                                await session.post(LOG_WEBHOOK_URL, json=payload)
+                    except Exception:
+                        pass
+            finally:
+                cls._is_consuming = False

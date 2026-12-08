@@ -919,7 +919,8 @@ class Onboarding(commands.Cog):
     async def fetch_albion_player(self, ign: str):
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
         try:
-            async with aiohttp.ClientSession(headers=headers) as session:
+            timeout = aiohttp.ClientTimeout(total=15)
+            async with aiohttp.ClientSession(headers=headers, timeout=timeout) as session:
                 async with session.get(f"https://gameinfo-sgp.albiononline.com/api/gameinfo/search?q={ign}") as resp:
                     if resp.status != 200: return None
                     data = await resp.json()
