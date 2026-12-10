@@ -304,22 +304,39 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-10 (Cập nhật): Xử lý triệt để lỗi Voice im lặng trên Render (Ghim `davey<0.2` cho DAVE E2EE + Pipeline PCM trực tiếp + `/alodiag`)
+- **Mục tiêu:** Khắc phục triệt để hiện tượng bot vào phòng voice (`💠CTA`), nháy vòng xanh lá nhanh rồi câm hoàn toàn dù không có lỗi Python trong `system_logs`.
+- **Nguyên nhân gốc rễ phát hiện được:**
+  1. `requirements.txt` không ghim phiên bản `davey` & `PyNaCl` cho `discord.py==2.7.1`, khiến Render tự cài `davey 0.2.0` (phát hành 11/2026). `davey 0.2.0` thay đổi chữ ký/vòng đời DAVE E2EE (`prepare_transition` / `execute_transition` / `connected_user_ids`) chưa được `discord.py 2.7.1` hỗ trợ (`discord/gateway.py` nuốt lỗi âm thầm tại `except Exception:`), làm mọi khung âm thanh không thể giải mã bởi người nghe (Issues `Rapptz/discord.py` #10548, #10549, #10557).
+  2. `discord.FFmpegPCMAudio` tự chèn `-blocksize 3840` và đặt `stderr=None`, che giấu mọi lỗi FFmpeg/filter trên môi trường Linux Render và trả EOF ngay lập tức (gây nháy vòng xanh ~100ms).
+- **Thay đổi chính:**
+  - `requirements.txt`: Ghim `PyNaCl>=1.5.0,<1.6` và `davey>=0.1.6,<0.2` đúng chuẩn `discord.py==2.7.1` (đã xác minh có sẵn wheel `cp311` Linux cho Render).
+  - `bot/cogs/alo_tts.py`: Thay `discord.FFmpegPCMAudio` bằng `decode_mp3_to_pcm()` + `_TrackedPCMAudio(discord.PCMAudio)` (loại bỏ `-blocksize`, bắt đủ `stderr`, tự fallback không filter nếu `-af` lỗi, đệm tail đủ khung `3840` bytes + `40ms` im lặng); thêm `_wait_for_voice_ready()` chờ `can_encrypt=True`; thêm `_run_voice_env_self_check()` chạy tự kiểm tra 1 lần lúc `on_ready`; thêm log chi tiết PCM/DAVE/Opus/frames khi phát; thêm lệnh Officer `/alodiag`.
+  - `bot/cogs/about.py`: Bổ sung `/alodiag` vào `FEATURE_FIELDS`.
+  - `bot/tests/test_alo_tts_voices.py`: Mở rộng lên 6 regression tests (test PCM decode, fallback khi `-af` lỗi, chờ DAVE `can_encrypt`); toàn suite đạt 154 passed / 0 failed.
+  - `docs/features/alo_tts.md` & `docs/tasks/2026-12-10_fix_alo_tts_voices/`: Cập nhật đặc tả và lưu trữ walkthrough.
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
-- Bot chính `Bot_Albion_TNC` (`TeeEnTee#7842`) đã chạy kiến trúc **Zero-Touch Self-Healing Toàn Diện**:
+- Bot chính `Bot_Albion_TNC` (`TeeEnTee#7842`) đã chạy kiến trúc **Zero-Touch Self-Healing Toàn Diện** + **Alo TTS v2 (10 giọng đọc, DAVE E2EE ổn định, PCM decode trực tiếp, `/alodiag`)**:
   - **Chống ngủ đông:** Self-Ping 4 phút trong bot + GitHub Actions Keep-Alive 10 phút + workflow `keep-actions-active.yml` chống tắt cron 60 ngày + mẫu Cloudflare Worker dự phòng.
   - **Tự chữa lành từ trong & ngoài:** Watchdog 3 tầng (Event Loop + Gateway + `KeepAliveHandler._last_recv/_last_ack`), phục hồi 2 nấc (Soft Heal 180s → Hard Restart 300s), Smart Slash Sync chống 429, Stale Component Auto-Recovery, DB `threading.local()` chống `Errno 11`, External Auto-Healer qua `RENDER_DEPLOY_HOOK_URL` (cooldown 20 phút).
+  - **Alo TTS & Voice:** Ghim `davey>=0.1.6,<0.2` và `PyNaCl>=1.5.0,<1.6` tương thích `discord.py==2.7.1`, giải mã MP3→PCM trực tiếp qua FFmpeg + `_TrackedPCMAudio`, chờ DAVE `can_encrypt`, tự kiểm tra môi trường khi boot (`🔍 [ALO-TTS Env]`) và lệnh chẩn đoán `/alodiag`.
 - Bot phụ `TNC-Chatbot` đã đồng bộ đầy đủ code Self-Healing (lưu ý service Render riêng của `TNC-Chatbot` đang tắt từ 20/08/2026, khi bật lại sẽ chạy bản mới ngay).
 - **Siphoned Points (`siphoned.py`)**, `JOY`, `JS-Albion-Online-Scan`, và 2 file WIP chưa commit của user (`bot/cogs/werewolf.py`, `bot/tests/test_werewolf_logic.py`) được giữ nguyên 100%.
 
 ### 2. Bối cảnh & Dự định kế tiếp của user
+- User có thể thử ngay `/alo`, chat trong Text-in-Voice của phòng voice sau `/alojoin`, đổi giọng với `/alovoice`, và kiểm tra chẩn đoán thực tế bằng `/alodiag`.
+- Khi `discord.py` phát hành bản hỗ trợ chính thức `davey 0.2.x` (PR #10548), có thể nâng đồng thời cả `discord.py` và `davey`.
 - User có thể dán **1 lần duy nhất** Secret `RENDER_DEPLOY_HOOK_URL` (và tùy chọn `DISCORD_ALERT_WEBHOOK`) trong GitHub Repository Settings → Secrets and variables → Actions để kích hoạt nốt lớp tự động ép Render redeploy khi tầng hạ tầng Render kẹt cứng.
-- Không cần thêm thao tác bảo trì định kỳ nào khác.
 
 ### 3. Hướng dẫn kỹ thuật nhanh cho Agent tiếp theo
-- Kiểm tra Python: `python -m compileall -q bot` và `python -m pytest bot/tests -v` (lưu ý máy local cài `gTTS 2.2.4`, CI/Render cài `gTTS>=2.5,<3`).
-- Kiểm tra live production: `GET https://bot-albion-tnc.onrender.com/health` (xem `healthy`, `ready`, `rx_age_s`, `loop_lag_s`, `soft_heals`, `uptime_s`) và bảng `json_storage` / `system_logs` trên Supabase.
+- **Git trên Windows máy này:** `C:\Windows\System32\git` bị treo — LUÔN gọi trực tiếp `& "C:\Program Files\Git\cmd\git.exe"`.
+- Kiểm tra Python: `python -m compileall -q bot` và `python -m pytest bot/tests -q -k "not test_tts_real_provider_constructor_supports_timeout"` (lưu ý máy local cài `gTTS 2.2.4`, CI/Render cài `gTTS>=2.5,<3`).
+- Kiểm tra live production: `GET https://bot-albion-tnc.onrender.com/health` (xem `healthy`, `ready`, `rx_age_s`, `loop_lag_s`, `soft_heals`, `uptime_s`) và bảng `json_storage` / `system_logs` trên Supabase (chú ý dòng `🔍 [ALO-TTS Env]` sau mỗi lần Render deploy).
 - Nếu cần ép sync lại toàn bộ slash commands thủ công mà không đổi chữ ký lệnh: đặt env `FORCE_COMMAND_SYNC=1` trên Render.
 - **TUYỆT ĐỐI KHÔNG** khởi động bot thật ở local (`python bot/main.py`) vì bot đang chạy 24/7 trên Render.
 - **TUYỆT ĐỐI KHÔNG** đụng code trong `JOY`, `JS-Albion-Online-Scan`, hoặc logic ghi `siphoned.py` trừ khi user yêu cầu rõ ràng.

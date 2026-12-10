@@ -1,7 +1,11 @@
 import asyncio
+import io
 import os
 import re
+import shutil
+import subprocess
 import tempfile
+import time
 from typing import Optional
 
 import discord
@@ -197,6 +201,137 @@ def _remove_tts_file(path: str) -> None:
         print(f"❌ [ALO-TTS] Không xóa được audio tạm: {error}")
 
 
+PCM_FRAME_BYTES = 3840  # 20ms @ 48kHz, stereo, s16le (chuẩn Discord OpusEncoder.FRAME_SIZE)
+
+
+def decode_mp3_to_pcm(path: str, voice_id: Optional[str] = None) -> bytes:
+    """Giải mã MP3 sang PCM 48kHz stereo chuẩn Discord bằng FFmpeg (không dùng -blocksize).
+
+    Nếu bộ lọc âm thanh (-af) gặp lỗi trên một bản FFmpeg cụ thể, tự động fallback
+    về giải mã gốc không filter để bot luôn phát tiếng thành công.
+    """
+    ffmpeg_bin = shutil.which("ffmpeg") or "ffmpeg"
+    spec = get_voice_spec(voice_id)
+    af = spec.get("af", "").strip()
+
+    def _run(filter_str: str) -> subprocess.CompletedProcess:
+        cmd = [ffmpeg_bin, "-v", "error", "-i", path]
+        if filter_str:
+            cmd.extend(["-af", filter_str])
+        cmd.extend(["-f", "s16le", "-ar", "48000", "-ac", "2", "-t", "60", "pipe:1"])
+        return subprocess.run(cmd, capture_output=True, timeout=20)
+
+    res = _run(af)
+    if af and (res.returncode != 0 or not res.stdout):
+        err_txt = res.stderr.decode(errors="replace").strip()
+        print(f"⚠️ [ALO-TTS] Bộ lọc giọng '{voice_id}' lỗi ({err_txt or f'rc={res.returncode}'}) — fallback giọng gốc.")
+        res = _run("")
+
+    if res.returncode != 0 or not res.stdout:
+        err_txt = res.stderr.decode(errors="replace").strip()
+        raise RuntimeError(f"FFmpeg decode lỗi (rc={res.returncode}): {err_txt or '0 bytes PCM'}")
+
+    pcm = res.stdout
+    rem = len(pcm) % PCM_FRAME_BYTES
+    pad = (PCM_FRAME_BYTES - rem) if rem else 0
+    # Đệm thêm 2 khung im lặng (40ms) cuối câu để chữ cuối không bị cắt cụt
+    return pcm + bytes(pad + PCM_FRAME_BYTES * 2)
+
+
+class _TrackedPCMAudio(discord.PCMAudio):
+    """PCMAudio đếm số khung 20ms đã đọc để ghi log chẩn đoán phát thực tế."""
+
+    def __init__(self, pcm_bytes: bytes):
+        super().__init__(io.BytesIO(pcm_bytes))
+        self.frames_read = 0
+
+    def read(self) -> bytes:
+        chunk = super().read()
+        if chunk:
+            self.frames_read += 1
+        return chunk
+
+
+def _get_voice_diag(vc) -> dict:
+    conn = getattr(vc, "_connection", None)
+    dave_ver = getattr(conn, "dave_protocol_version", None) if conn is not None else None
+    can_enc = getattr(conn, "can_encrypt", None) if conn is not None else None
+    dave_sess = getattr(conn, "dave_session", None) if conn is not None else None
+    dave_epoch = getattr(dave_sess, "epoch", None) if dave_sess is not None else None
+    dave_ready = getattr(dave_sess, "ready", None) if dave_sess is not None else None
+    mode = getattr(vc, "mode", None)
+    return {
+        "dave_ver": dave_ver,
+        "dave_epoch": dave_epoch,
+        "dave_ready": dave_ready,
+        "can_encrypt": can_enc,
+        "mode": mode,
+        "opus_loaded": discord.opus.is_loaded(),
+    }
+
+
+async def _wait_for_voice_ready(vc, timeout: float = 3.0) -> None:
+    """Chờ ngắn để bắt tay DAVE E2EE (can_encrypt=True) hoàn tất trước khi đẩy gói âm thanh."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        conn = getattr(vc, "_connection", None)
+        if conn is None:
+            return
+        dave_ver = getattr(conn, "dave_protocol_version", 0)
+        can_enc = getattr(conn, "can_encrypt", False)
+        if not isinstance(dave_ver, int) or dave_ver == 0 or can_enc:
+            return
+        await asyncio.sleep(0.1)
+
+
+def _run_voice_env_self_check() -> str:
+    """Kiểm tra nhanh môi trường Voice/TTS lúc khởi động (chạy 1 lần trong worker thread)."""
+    parts = []
+    # 1. Kiểm tra davey & PyNaCl
+    try:
+        import davey
+        parts.append(f"davey={getattr(davey, '__version__', '?')}")
+    except Exception as exc:
+        parts.append(f"davey=MISSING({exc})")
+    try:
+        import nacl
+        parts.append(f"PyNaCl={getattr(nacl, '__version__', '?')}")
+    except Exception as exc:
+        parts.append(f"PyNaCl=MISSING({exc})")
+
+    # 2. Kiểm tra libopus
+    if not discord.opus.is_loaded():
+        try:
+            discord.opus._load_default()
+        except Exception:
+            pass
+    parts.append(f"opus={discord.opus.is_loaded()}")
+
+    # 3. Kiểm tra phiên bản FFmpeg + decode thử
+    ffmpeg_bin = shutil.which("ffmpeg") or "ffmpeg"
+    try:
+        ver = subprocess.run([ffmpeg_bin, "-version"], capture_output=True, text=True, timeout=5)
+        first_line = (ver.stdout.splitlines()[0] if ver.stdout else "unknown")[:60]
+        parts.append(f"ffmpeg='{first_line}'")
+    except Exception as exc:
+        parts.append(f"ffmpeg=ERR({exc})")
+
+    # 4. Thử sinh & giải mã 1 từ tiếng Việt ngắn
+    tmp_path = None
+    try:
+        tmp_path = generate_tts_file("Alo")
+        mp3_sz = os.path.getsize(tmp_path)
+        pcm = decode_mp3_to_pcm(tmp_path, "vi_nhanh")
+        parts.append(f"selftest=OK(mp3={mp3_sz}B,pcm={len(pcm)}B)")
+    except Exception as exc:
+        parts.append(f"selftest=FAIL({exc})")
+    finally:
+        if tmp_path:
+            _remove_tts_file(tmp_path)
+
+    return " | ".join(parts)
+
+
 def generate_tts_file(text: str, lang: str = "vi", tld: str = "com") -> str:
     fd, path = tempfile.mkstemp(suffix=".mp3", dir=DATA_DIR)
     os.close(fd)
@@ -333,10 +468,13 @@ class AloTtsCog(commands.Cog):
             finished = asyncio.Event()
             source = None
             playing = False
+            started_play_at = 0.0
+            play_err = [None]
 
             def after_play(error, path=path):
+                play_err[0] = error
                 if error:
-                    print(f"❌ [ALO-TTS] Lỗi trong luồng phát FFmpeg: {error}")
+                    print(f"❌ [ALO-TTS] Lỗi trong luồng phát audio: {error}")
                 _remove_tts_file(path)
                 try:
                     self.bot.loop.call_soon_threadsafe(finished.set)
@@ -363,8 +501,23 @@ class AloTtsCog(commands.Cog):
                 ):
                     continue
 
-                ffmpeg_opts = build_ffmpeg_options(voice_id)
-                source = discord.FFmpegPCMAudio(path, options=ffmpeg_opts)
+                # Đảm bảo DAVE E2EE đã sẵn sàng trước khi gửi khung âm thanh đầu tiên
+                await _wait_for_voice_ready(vc, timeout=3.0)
+
+                # Giải mã MP3 -> PCM 48kHz stereo chuẩn Discord bằng FFmpeg (không dùng -blocksize)
+                pcm_bytes = await self.bot.loop.run_in_executor(None, decode_mp3_to_pcm, path, voice_id)
+                _remove_tts_file(path)
+
+                diag = _get_voice_diag(vc)
+                dur_s = len(pcm_bytes) / (PCM_FRAME_BYTES * 50.0)
+                print(
+                    f"🔊 [ALO-TTS] Phát voice={voice_id} | pcm={len(pcm_bytes)}B ({dur_s:.1f}s) | "
+                    f"dave=v{diag['dave_ver']}/ep={diag['dave_epoch']}/enc={diag['can_encrypt']} | "
+                    f"opus={diag['opus_loaded']} | mode={diag['mode']}"
+                )
+
+                source = _TrackedPCMAudio(pcm_bytes)
+                started_play_at = time.monotonic()
                 vc.play(source, after=after_play)
                 playing = True
                 try:
@@ -373,6 +526,12 @@ class AloTtsCog(commands.Cog):
                     print("⚠️ [ALO-TTS] Phát audio quá hạn 70s — tự dừng tránh treo hàng đợi.")
                     if vc.is_playing():
                         vc.stop()
+                else:
+                    elapsed = time.monotonic() - started_play_at
+                    print(
+                        f"✅ [ALO-TTS] Phát xong voice={voice_id} | frames={source.frames_read} "
+                        f"({source.frames_read * 0.02:.2f}s) | elapsed={elapsed:.2f}s | err={play_err[0]}"
+                    )
             except asyncio.CancelledError:
                 if playing:
                     vc.stop()
@@ -466,6 +625,14 @@ class AloTtsCog(commands.Cog):
         self._startup_reconnect_done = True
         # Chạy nền, delay để guild/channel cache load xong trước khi connect
         self.bot.loop.create_task(self._restore_voice_on_startup())
+        self.bot.loop.create_task(self._log_voice_env_once())
+
+    async def _log_voice_env_once(self):
+        try:
+            summary = await asyncio.to_thread(_run_voice_env_self_check)
+            print(f"🔍 [ALO-TTS Env] {summary}")
+        except Exception as exc:
+            print(f"⚠️ [ALO-TTS Env] Tự kiểm tra thất bại: {exc}")
 
     async def _restore_voice_on_startup(self, retries: int = 6, delay: int = 8):
         await asyncio.sleep(delay)  # chờ gateway + cache kênh ổn định
@@ -731,6 +898,27 @@ class AloTtsCog(commands.Cog):
             return await interaction.response.send_message("❌ Bot không ở voice nào cả!", ephemeral=True)
         self.mute_state[guild.id] = False
         await interaction.response.send_message("🔊 Đã bật lại tiếng đọc TTS.", ephemeral=True)
+
+    @app_commands.command(name="alodiag", description="Kiểm tra nhanh trạng thái Voice/DAVE/FFmpeg của Alo TTS (Officer)")
+    async def alodiag_cmd(self, interaction: discord.Interaction):
+        if not is_officer(interaction.user):
+            return await interaction.response.send_message("❌ Chỉ Officer mới dùng được lệnh này!", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        env_summary = await asyncio.to_thread(_run_voice_env_self_check)
+        vc = interaction.guild.voice_client if interaction.guild else None
+        if vc:
+            d = _get_voice_diag(vc)
+            ch_name = getattr(getattr(vc, "channel", None), "name", "unknown")
+            vc_text = (
+                f"Channel: **{ch_name}** | connected=`{vc.is_connected()}` | playing=`{vc.is_playing()}`\n"
+                f"DAVE: `v{d['dave_ver']}` (epoch=`{d['dave_epoch']}`, ready=`{d['dave_ready']}`, can_encrypt=`{d['can_encrypt']}`) | "
+                f"mode=`{d['mode']}` | opus=`{d['opus_loaded']}`"
+            )
+        else:
+            vc_text = "Bot hiện chưa ở phòng voice nào."
+        await interaction.edit_original_response(
+            content=f"🩺 **ALO-TTS Chẩn đoán:**\n{vc_text}\n```text\n{env_summary}\n```"
+        )
 
 
 async def setup(bot: commands.Bot):

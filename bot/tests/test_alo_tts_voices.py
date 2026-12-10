@@ -66,7 +66,7 @@ def test_alo_syncs_missing_voice_session_and_auto_joins_when_disconnected(monkey
     asyncio.run(run())
 
 
-def test_tts_worker_recovers_missing_session_and_passes_voice_ffmpeg_filter(tmp_path, monkeypatch):
+def test_tts_worker_recovers_missing_session_and_decodes_pcm(tmp_path, monkeypatch):
     async def run():
         audio_path = tmp_path / "voice.mp3"
         audio_path.write_bytes(b"synthetic mp3")
@@ -76,9 +76,16 @@ def test_tts_worker_recovers_missing_session_and_passes_voice_ffmpeg_filter(tmp_
         vc.is_connected.return_value = True
         vc.is_playing.return_value = False
         vc.channel = SimpleNamespace(id=404)
+        vc._connection = SimpleNamespace(dave_protocol_version=1, can_encrypt=True)
+        vc.mode = "aead_xchacha20_poly1305_rtpsize"
 
         def fake_play(source, *, after):
             captured["played"] = True
+            captured["is_tracked_pcm"] = isinstance(source, alo_tts._TrackedPCMAudio)
+            # Đọc toàn bộ khung từ source giống AudioPlayer
+            while source.read():
+                pass
+            captured["frames_read"] = source.frames_read
             after(None)
 
         vc.play.side_effect = fake_play
@@ -95,17 +102,56 @@ def test_tts_worker_recovers_missing_session_and_passes_voice_ffmpeg_filter(tmp_
 
         monkeypatch.setattr(alo_tts, "generate_tts_file", lambda text: str(audio_path))
 
-        def fake_ffmpeg(path, *, options=""):
-            captured["options"] = options
-            return SimpleNamespace(cleanup=lambda: None)
+        def fake_decode(path, voice_id=None):
+            captured["voice_id"] = voice_id
+            return b"\x01" * (alo_tts.PCM_FRAME_BYTES * 3)
 
-        monkeypatch.setattr(alo_tts.discord, "FFmpegPCMAudio", fake_ffmpeg)
+        monkeypatch.setattr(alo_tts, "decode_mp3_to_pcm", fake_decode)
 
         await cog._tts_worker(1)
         assert captured.get("played") is True
-        assert "-af" in captured.get("options", "")
+        assert captured.get("is_tracked_pcm") is True
+        assert captured.get("voice_id") == "vi_nam"
+        assert captured.get("frames_read") == 3
         assert cog.voice_sessions[1]["channel_id"] == 404
         assert not audio_path.exists()
+
+    asyncio.run(run())
+
+
+def test_decode_mp3_to_pcm_falls_back_when_filter_fails(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, *, capture_output, timeout):
+        calls.append(cmd)
+        if "-af" in cmd:
+            return SimpleNamespace(returncode=1, stdout=b"", stderr=b"filter unsupported")
+        return SimpleNamespace(returncode=0, stdout=b"\x02" * 5000, stderr=b"")
+
+    monkeypatch.setattr(alo_tts.subprocess, "run", fake_run)
+    pcm = alo_tts.decode_mp3_to_pcm("/tmp/test.mp3", "vi_nam")
+    assert len(calls) == 2
+    assert "-af" in calls[0]
+    assert "-af" not in calls[1]
+    assert "-blocksize" not in calls[0]
+    assert "-blocksize" not in calls[1]
+    assert len(pcm) % alo_tts.PCM_FRAME_BYTES == 0
+    assert len(pcm) >= 5000 + alo_tts.PCM_FRAME_BYTES * 2
+
+
+def test_wait_for_voice_ready_waits_for_dave_can_encrypt():
+    async def run():
+        conn = SimpleNamespace(dave_protocol_version=1, can_encrypt=False)
+        vc = SimpleNamespace(_connection=conn)
+
+        async def finish_handshake():
+            await asyncio.sleep(0.05)
+            conn.can_encrypt = True
+
+        task = asyncio.create_task(finish_handshake())
+        await alo_tts._wait_for_voice_ready(vc, timeout=1.0)
+        await task
+        assert conn.can_encrypt is True
 
     asyncio.run(run())
 

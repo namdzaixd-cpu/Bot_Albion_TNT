@@ -54,7 +54,8 @@ FEATURE_FIELDS = [
         "`/alovoice` (đổi giọng đọc cá nhân hoặc mặc định toàn server)\n"
         "`/aloconfig` (cấu hình auto-rejoin — Officer)\n"
         "`/alomute` (tắt tiếng tạm thời)\n"
-        "`/alounmute` (bật tiếng lại)",
+        "`/alounmute` (bật tiếng lại)\n"
+        "`/alodiag` (kiểm tra trạng thái Voice/DAVE/FFmpeg — Officer)",
     ),
     (
         "💰 Core-Bank",
