@@ -2,24 +2,135 @@ import asyncio
 import os
 import re
 import tempfile
+from typing import Optional
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 from gtts import gTTS
 
-from core.config import DATA_DIR
+from core.config import DATA_DIR, STORAGE_DIR
 from core.permissions import is_officer
 from core.db import async_execute
+from core.storage import load_json_async, save_json_async
 
 # ==============================================================================
-# HỆ THỐNG TTS VOICE "ALO" (Bot join voice, đọc chat bằng giọng Google TTS)
+# HỆ THỐNG TTS VOICE "ALO" (Bot join voice, đọc chat bằng giọng Google TTS + FFmpeg)
 # ==============================================================================
 
 MENTION_RE = re.compile(r"<@!?(\d+)>")
 CHANNEL_MENTION_RE = re.compile(r"<#(\d+)>")
 CUSTOM_EMOJI_RE = re.compile(r"<a?:(\w+):\d+>")
 URL_RE = re.compile(r"https?://\S+")
+
+VOICE_PREFS_FILE = os.path.join(STORAGE_DIR, "tnc_alo_voices_v1.json")
+MAX_TTS_CHARS = 400
+PLAYBACK_TIMEOUT_SECONDS = 70.0
+DEFAULT_VOICE_ID = "vi_nu"
+
+# Danh sách giọng đọc (mặc định Tiếng Việt, dùng gTTS + bộ lọc FFmpeg → 100% ổn định trên Render)
+TTS_VOICES: dict[str, dict] = {
+    "vi_nu": {
+        "label": "🇻🇳 Tiếng Việt — Nữ (Mặc định)",
+        "lang": "vi",
+        "tld": "com",
+        "af": "",
+    },
+    "vi_nam": {
+        "label": "🇻🇳 Tiếng Việt — Nam (Trầm ấm)",
+        "lang": "vi",
+        "tld": "com",
+        "af": "asetrate=24000*0.84,aresample=48000,atempo=1.18",
+    },
+    "vi_nhanh": {
+        "label": "🇻🇳 Tiếng Việt — Nhanh (Call CTA/ZvZ)",
+        "lang": "vi",
+        "tld": "com",
+        "af": "atempo=1.25",
+    },
+    "vi_cham": {
+        "label": "🇻🇳 Tiếng Việt — Chậm rõ",
+        "lang": "vi",
+        "tld": "com",
+        "af": "atempo=0.88",
+    },
+    "vi_cao": {
+        "label": "🇻🇳 Tiếng Việt — Giọng cao (Vui nhộn)",
+        "lang": "vi",
+        "tld": "com",
+        "af": "asetrate=24000*1.18,aresample=48000,atempo=0.86",
+    },
+    "en_us": {
+        "label": "🇺🇸 Tiếng Anh (US)",
+        "lang": "en",
+        "tld": "com",
+        "af": "",
+    },
+    "en_uk": {
+        "label": "🇬🇧 Tiếng Anh (UK)",
+        "lang": "en",
+        "tld": "co.uk",
+        "af": "",
+    },
+    "ja": {
+        "label": "🇯🇵 Tiếng Nhật",
+        "lang": "ja",
+        "tld": "com",
+        "af": "",
+    },
+    "ko": {
+        "label": "🇰🇷 Tiếng Hàn",
+        "lang": "ko",
+        "tld": "com",
+        "af": "",
+    },
+    "zh": {
+        "label": "🇨🇳 Tiếng Trung",
+        "lang": "zh-CN",
+        "tld": "com",
+        "af": "",
+    },
+}
+
+VOICE_CHOICES = [
+    app_commands.Choice(name=meta["label"], value=key)
+    for key, meta in TTS_VOICES.items()
+]
+
+
+def _default_voice_prefs() -> dict:
+    return {"guild_default": {}, "user_voice": {}}
+
+
+def get_voice_spec(voice_id: Optional[str]) -> dict:
+    if voice_id and voice_id in TTS_VOICES:
+        return TTS_VOICES[voice_id]
+    return TTS_VOICES[DEFAULT_VOICE_ID]
+
+
+def build_ffmpeg_options(voice_id: Optional[str] = None) -> str:
+    spec = get_voice_spec(voice_id)
+    af = spec.get("af", "").strip()
+    if af:
+        return f'-t 60 -af "{af}"'
+    return "-t 60"
+
+
+async def load_voice_prefs() -> dict:
+    try:
+        data = await load_json_async(VOICE_PREFS_FILE, _default_voice_prefs)
+        if not isinstance(data, dict):
+            return _default_voice_prefs()
+        data.setdefault("guild_default", {})
+        data.setdefault("user_voice", {})
+        return data
+    except Exception as error:
+        print(f"⚠️ [ALO-TTS] Không đọc được cấu hình giọng đọc, dùng mặc định Tiếng Việt: {error}")
+        return _default_voice_prefs()
+
+
+async def save_voice_prefs(data: dict) -> bool:
+    return await save_json_async(data, VOICE_PREFS_FILE)
 
 
 async def load_tts_config():
@@ -49,24 +160,32 @@ async def save_tts_config(data):
         raise RuntimeError(f"Error saving alo_tts_config: {error}")
 
 
-def clean_text_for_tts(message: discord.Message) -> str:
-    """Làm sạch nội dung tin nhắn trước khi đưa qua TTS (mention, link, emoji custom...)."""
-    text = message.content or ""
-    text = URL_RE.sub("đường link", text)
+def clean_raw_text_for_tts(text: str, guild: Optional[discord.Guild] = None) -> str:
+    """Làm sạch văn bản thô trước khi đưa qua TTS (mention, link, emoji custom, giới hạn độ dài)."""
+    cleaned = text or ""
+    cleaned = URL_RE.sub("đường link", cleaned)
 
     def repl_mention(m):
         uid = int(m.group(1))
-        member = message.guild.get_member(uid) if message.guild else None
+        member = guild.get_member(uid) if guild else None
         return member.display_name if member else "ai đó"
 
     def repl_channel(m):
-        ch = message.guild.get_channel(int(m.group(1))) if message.guild else None
+        ch = guild.get_channel(int(m.group(1))) if guild else None
         return f"kênh {ch.name}" if ch else "một kênh"
 
-    text = MENTION_RE.sub(repl_mention, text)
-    text = CHANNEL_MENTION_RE.sub(repl_channel, text)
-    text = CUSTOM_EMOJI_RE.sub(lambda m: m.group(1), text)
-    return text.strip()
+    cleaned = MENTION_RE.sub(repl_mention, cleaned)
+    cleaned = CHANNEL_MENTION_RE.sub(repl_channel, cleaned)
+    cleaned = CUSTOM_EMOJI_RE.sub(lambda m: m.group(1), cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > MAX_TTS_CHARS:
+        cleaned = cleaned[:MAX_TTS_CHARS].rstrip()
+    return cleaned
+
+
+def clean_text_for_tts(message: discord.Message) -> str:
+    """Làm sạch nội dung tin nhắn trước khi đưa qua TTS (mention, link, emoji custom...)."""
+    return clean_raw_text_for_tts(message.content or "", message.guild)
 
 
 def _remove_tts_file(path: str) -> None:
@@ -78,12 +197,17 @@ def _remove_tts_file(path: str) -> None:
         print(f"❌ [ALO-TTS] Không xóa được audio tạm: {error}")
 
 
-def generate_tts_file(text: str) -> str:
+def generate_tts_file(text: str, lang: str = "vi", tld: str = "com") -> str:
     fd, path = tempfile.mkstemp(suffix=".mp3", dir=DATA_DIR)
     os.close(fd)
     try:
-        tts = gTTS(text=text, lang="vi", timeout=15)
+        kwargs = {"text": text, "lang": lang, "timeout": 15}
+        if tld and tld != "com":
+            kwargs["tld"] = tld
+        tts = gTTS(**kwargs)
         tts.save(path)
+        if not os.path.exists(path) or os.path.getsize(path) == 0:
+            raise RuntimeError("File audio TTS sinh ra bị rỗng")
     except Exception:
         _remove_tts_file(path)
         raise
@@ -94,11 +218,12 @@ class AloTtsCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._config_lock = asyncio.Lock()
+        self._voice_prefs_lock = asyncio.Lock()
         # voice_sessions[guild_id] = {"channel_id": int, "intentional_leave": bool}
         self.voice_sessions = {}
         # mute_state[guild_id] = True/False (tạm tắt tiếng đọc, bot vẫn ở lại voice)
         self.mute_state = {}
-        # tts_queues[guild_id] = asyncio.Queue chứa text cần đọc
+        # tts_queues[guild_id] = asyncio.Queue chứa (source_channel_id, text[, voice_id])
         self.tts_queues = {}
         # tts_workers[guild_id] = asyncio.Task đang xử lý queue
         self.tts_workers = {}
@@ -112,40 +237,86 @@ class AloTtsCog(commands.Cog):
         if workers:
             await asyncio.gather(*workers, return_exceptions=True)
 
+    async def resolve_voice_id(
+        self,
+        guild_id: int,
+        user_id: Optional[int] = None,
+        override_voice: Optional[str] = None,
+    ) -> str:
+        if override_voice and override_voice in TTS_VOICES:
+            return override_voice
+        prefs = await load_voice_prefs()
+        if user_id is not None:
+            user_choice = prefs.get("user_voice", {}).get(str(user_id))
+            if user_choice in TTS_VOICES:
+                return user_choice
+        guild_choice = prefs.get("guild_default", {}).get(str(guild_id))
+        if guild_choice in TTS_VOICES:
+            return guild_choice
+        return DEFAULT_VOICE_ID
+
     async def enqueue_tts(
-        self, guild: discord.Guild, text: str, author_name: str, source_channel_id: int
+        self,
+        guild: discord.Guild,
+        text: str,
+        author_name: str,
+        source_channel_id: int,
+        *,
+        user_id: Optional[int] = None,
+        voice_id: Optional[str] = None,
     ):
-        if not text or not text.strip():
+        cleaned = clean_raw_text_for_tts(text, guild)
+        if not cleaned:
             return
         guild_id = guild.id
         config = await load_tts_config()
         read_name = config.get("read_name", {}).get(str(guild_id), True)
-        full_text = f"{author_name} nói: {text}" if read_name else text
+        full_text = f"{author_name} nói: {cleaned}" if read_name else cleaned
+        chosen_voice = await self.resolve_voice_id(guild_id, user_id=user_id, override_voice=voice_id)
 
         if guild_id not in self.tts_queues:
             self.tts_queues[guild_id] = asyncio.Queue()
-        await self.tts_queues[guild_id].put((source_channel_id, full_text))
+        await self.tts_queues[guild_id].put((source_channel_id, full_text, chosen_voice))
 
         if guild_id not in self.tts_workers or self.tts_workers[guild_id].done():
             self.tts_workers[guild_id] = self.bot.loop.create_task(self._tts_worker(guild_id))
-    
+
     async def _tts_worker(self, guild_id):
         queue = self.tts_queues[guild_id]
         while not queue.empty():
-            source_channel_id, text = await queue.get()
+            item = await queue.get()
+            if len(item) == 2:
+                source_channel_id, text = item
+                voice_id = DEFAULT_VOICE_ID
+            else:
+                source_channel_id, text, voice_id = item
+
             if self.mute_state.get(guild_id):
                 continue
-            session = self.voice_sessions.get(guild_id)
-            if not session or source_channel_id != session.get("channel_id"):
-                continue
+
             guild = self.bot.get_guild(guild_id)
             vc = guild.voice_client if guild else None
-            if not vc or not vc.is_connected() or vc.channel.id != source_channel_id:
+            if not vc or not vc.is_connected() or not getattr(vc, "channel", None) or vc.channel.id != source_channel_id:
+                print(f"⚠️ [ALO-TTS] Bỏ qua đọc: bot không còn kết nối đúng voice {source_channel_id}.")
                 continue
 
-            generated = asyncio.ensure_future(
-                self.bot.loop.run_in_executor(None, generate_tts_file, text)
-            )
+            session = self.voice_sessions.get(guild_id)
+            if not session:
+                # Tự đồng bộ nếu voice_client đang kết nối thật nhưng session chưa kịp khởi tạo
+                session = {"channel_id": vc.channel.id, "intentional_leave": False}
+                self.voice_sessions[guild_id] = session
+            if source_channel_id != session.get("channel_id"):
+                continue
+
+            spec = get_voice_spec(voice_id)
+            lang = spec["lang"]
+            tld = spec["tld"]
+            if lang == "vi" and tld == "com":
+                exec_coro = self.bot.loop.run_in_executor(None, generate_tts_file, text)
+            else:
+                exec_coro = self.bot.loop.run_in_executor(None, generate_tts_file, text, lang, tld)
+
+            generated = asyncio.ensure_future(exec_coro)
             try:
                 path = await asyncio.shield(generated)
             except asyncio.CancelledError:
@@ -156,7 +327,7 @@ class AloTtsCog(commands.Cog):
                 generated.add_done_callback(clean_generated)
                 raise
             except Exception as error:
-                print(f"❌ [ALO-TTS] Lỗi tạo audio: {error}")
+                print(f"❌ [ALO-TTS] Lỗi tạo audio ({voice_id}): {error}")
                 continue
 
             finished = asyncio.Event()
@@ -164,25 +335,44 @@ class AloTtsCog(commands.Cog):
             playing = False
 
             def after_play(error, path=path):
+                if error:
+                    print(f"❌ [ALO-TTS] Lỗi trong luồng phát FFmpeg: {error}")
                 _remove_tts_file(path)
-                self.bot.loop.call_soon_threadsafe(finished.set)
+                try:
+                    self.bot.loop.call_soon_threadsafe(finished.set)
+                except RuntimeError:
+                    pass
 
             try:
-                while vc.is_playing():
-                    await asyncio.sleep(0.5)
+                wait_busy = 0.0
+                while vc.is_playing() and wait_busy < PLAYBACK_TIMEOUT_SECONDS:
+                    await asyncio.sleep(0.3)
+                    wait_busy += 0.3
+                if vc.is_playing():
+                    print("⚠️ [ALO-TTS] Audio trước bị kẹt quá lâu — dừng để phát câu mới.")
+                    vc.stop()
+
                 current_session = self.voice_sessions.get(guild_id)
                 if (
                     self.mute_state.get(guild_id)
                     or not current_session
                     or current_session.get("channel_id") != source_channel_id
                     or not vc.is_connected()
+                    or not getattr(vc, "channel", None)
                     or vc.channel.id != source_channel_id
                 ):
                     continue
-                source = discord.FFmpegPCMAudio(path, options="-t 60")
+
+                ffmpeg_opts = build_ffmpeg_options(voice_id)
+                source = discord.FFmpegPCMAudio(path, options=ffmpeg_opts)
                 vc.play(source, after=after_play)
                 playing = True
-                await finished.wait()
+                try:
+                    await asyncio.wait_for(finished.wait(), timeout=PLAYBACK_TIMEOUT_SECONDS)
+                except asyncio.TimeoutError:
+                    print("⚠️ [ALO-TTS] Phát audio quá hạn 70s — tự dừng tránh treo hàng đợi.")
+                    if vc.is_playing():
+                        vc.stop()
             except asyncio.CancelledError:
                 if playing:
                     vc.stop()
@@ -201,13 +391,21 @@ class AloTtsCog(commands.Cog):
         if message.author.bot:
             return
         if message.guild and isinstance(message.channel, discord.VoiceChannel) and not message.content.startswith(("!", ".")):
+            vc = message.guild.voice_client
             session = self.voice_sessions.get(message.guild.id)
+            if not session and vc and vc.is_connected() and vc.channel and vc.channel.id == message.channel.id:
+                session = {"channel_id": message.channel.id, "intentional_leave": False}
+                self.voice_sessions[message.guild.id] = session
             if session and session.get("channel_id") == message.channel.id:
                 text = clean_text_for_tts(message)
                 if text:
                     try:
                         await self.enqueue_tts(
-                            message.guild, text, message.author.display_name, message.channel.id
+                            message.guild,
+                            text,
+                            message.author.display_name,
+                            message.channel.id,
+                            user_id=message.author.id,
                         )
                     except Exception as error:
                         print(f"❌ [ALO-TTS] Không thể đọc cấu hình TTS: {error}")
@@ -368,26 +566,123 @@ class AloTtsCog(commands.Cog):
             content=f"🔊 Đọc tên người gửi: **{state}** (áp dụng cho toàn bộ server)"
         )
 
-    @app_commands.command(name="alo", description="Gửi TTS vào 1 voice channel cụ thể mà không cần đang đứng trong đó")
-    @app_commands.describe(voice="Voice channel bot đang có mặt", noi_dung="Nội dung muốn đọc")
-    async def alo_cmd(self, interaction: discord.Interaction, voice: discord.VoiceChannel, noi_dung: str):
+    @app_commands.command(name="alo", description="Đọc văn bản bằng giọng nói vào voice channel (mặc định Tiếng Việt)")
+    @app_commands.describe(
+        voice="Voice channel muốn bot đọc (nếu bot chưa vào voice nào sẽ tự động join)",
+        noi_dung="Nội dung muốn bot đọc",
+        giong="Tùy chọn đổi giọng đọc cho câu này (mặc định dùng giọng đã chọn / Tiếng Việt)",
+    )
+    @app_commands.choices(giong=VOICE_CHOICES)
+    async def alo_cmd(
+        self,
+        interaction: discord.Interaction,
+        voice: discord.VoiceChannel,
+        noi_dung: str,
+        giong: Optional[app_commands.Choice[str]] = None,
+    ):
         guild = interaction.guild
-        voice_client = guild.voice_client
-        if not voice_client or voice_client.channel.id != voice.id:
-            return await interaction.response.send_message(
-                f"❌ Bot chưa vào voice **{voice.name}**! Dùng `/alojoin` trước.", ephemeral=True
-            )
         if self.mute_state.get(guild.id):
             return await interaction.response.send_message(
                 "🔇 Bot đang bị mute ở voice này, dùng `/alounmute` trước.", ephemeral=True
             )
 
+        cleaned = clean_raw_text_for_tts(noi_dung, guild)
+        if not cleaned:
+            return await interaction.response.send_message(
+                "❌ Nội dung đọc đang trống hoặc không hợp lệ!", ephemeral=True
+            )
+
+        voice_client = guild.voice_client
+        is_connected = bool(voice_client and voice_client.is_connected())
+        if is_connected and getattr(voice_client, "channel", None) and voice_client.channel.id != voice.id:
+            return await interaction.response.send_message(
+                f"❌ Bot đang ở voice **{voice_client.channel.name}**! "
+                f"Dùng `/alojoin` để kéo bot sang **{voice.name}** hoặc chọn đúng voice đó.",
+                ephemeral=True,
+            )
+
         await interaction.response.defer(ephemeral=True)
+
+        # Nếu bot chưa vào voice nào hoặc kết nối voice bị rớt → tự động kết nối vào `voice`
+        if not is_connected:
+            try:
+                if voice_client is not None:
+                    try:
+                        await voice_client.disconnect(force=True)
+                    except Exception:
+                        pass
+                await voice.connect()
+            except Exception as error:
+                return await interaction.followup.send(
+                    f"❌ Không thể kết nối vào voice **{voice.name}**: `{error}`", ephemeral=True
+                )
+
+        # Luôn đồng bộ voice_sessions để _tts_worker không bao giờ âm thầm bỏ qua câu đọc
+        self.voice_sessions[guild.id] = {"channel_id": voice.id, "intentional_leave": False}
+
+        override_voice = giong.value if giong else None
         try:
-            await self.enqueue_tts(guild, noi_dung.strip(), interaction.user.display_name, voice.id)
+            await self.enqueue_tts(
+                guild,
+                cleaned,
+                interaction.user.display_name,
+                voice.id,
+                user_id=getattr(interaction.user, "id", None),
+                voice_id=override_voice,
+            )
+            used_voice = await self.resolve_voice_id(
+                guild.id,
+                user_id=getattr(interaction.user, "id", None),
+                override_voice=override_voice,
+            )
         except Exception as error:
             return await interaction.followup.send(f"❌ Không thể đọc cấu hình TTS: `{error}`", ephemeral=True)
-        await interaction.edit_original_response(content=f"📢 Đã gửi vào hàng chờ đọc ở **{voice.name}**!")
+
+        voice_label = get_voice_spec(used_voice)["label"]
+        await interaction.edit_original_response(
+            content=f"📢 Đã gửi vào hàng chờ đọc ở **{voice.name}** ({voice_label})!"
+        )
+
+    @app_commands.command(name="alovoice", description="Đổi giọng đọc TTS mặc định (cá nhân hoặc toàn server)")
+    @app_commands.describe(
+        giong="Chọn giọng đọc mong muốn (mặc định Tiếng Việt — Nữ)",
+        pham_vi="Áp dụng cho riêng bạn hay mặc định toàn server (Officer)",
+    )
+    @app_commands.choices(
+        giong=VOICE_CHOICES,
+        pham_vi=[
+            app_commands.Choice(name="Chỉ riêng mình tôi", value="user"),
+            app_commands.Choice(name="Mặc định toàn server (Officer)", value="server"),
+        ],
+    )
+    async def alovoice_cmd(
+        self,
+        interaction: discord.Interaction,
+        giong: app_commands.Choice[str],
+        pham_vi: Optional[app_commands.Choice[str]] = None,
+    ):
+        scope = pham_vi.value if pham_vi else "user"
+        if scope == "server" and not is_officer(interaction.user):
+            return await interaction.response.send_message(
+                "❌ Chỉ Officer trở lên mới được đổi giọng mặc định toàn server!", ephemeral=True
+            )
+
+        await interaction.response.defer(ephemeral=True)
+        try:
+            async with self._voice_prefs_lock:
+                prefs = await load_voice_prefs()
+                if scope == "server":
+                    prefs.setdefault("guild_default", {})[str(interaction.guild.id)] = giong.value
+                else:
+                    prefs.setdefault("user_voice", {})[str(interaction.user.id)] = giong.value
+                await save_voice_prefs(prefs)
+        except Exception as error:
+            return await interaction.followup.send(f"❌ Không thể lưu giọng đọc: `{error}`", ephemeral=True)
+
+        scope_text = "mặc định **toàn server**" if scope == "server" else "riêng **của bạn**"
+        await interaction.edit_original_response(
+            content=f"🎙️ Đã đổi giọng đọc TTS ({scope_text}) sang: **{giong.name}**"
+        )
 
     @app_commands.command(name="aloconfig", description="Bật/tắt bot tự động ở lại voice (khi rớt mạng hoặc restart) — Officer")
     @app_commands.describe(rejoin="Bật/tắt tự động rejoin", voice="Voice channel cần config (mặc định = voice bot đang ở)")

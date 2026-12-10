@@ -50,7 +50,8 @@ FEATURE_FIELDS = [
         "`/alojoin` (bot vào voice)\n"
         "`/aloleave` (bot rời voice)\n"
         "`/alonametoggle` (bật/tắt đọc tên người gửi)\n"
-        "`/alo` (gửi TTS vào voice chỉ định)\n"
+        "`/alo` (đọc văn bản vào voice, mặc định Tiếng Việt + chọn nhanh giọng đọc)\n"
+        "`/alovoice` (đổi giọng đọc cá nhân hoặc mặc định toàn server)\n"
         "`/aloconfig` (cấu hình auto-rejoin — Officer)\n"
         "`/alomute` (tắt tiếng tạm thời)\n"
         "`/alounmute` (bật tiếng lại)",

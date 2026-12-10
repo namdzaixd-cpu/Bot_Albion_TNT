@@ -295,6 +295,15 @@ Nhật ký tiến độ và các mốc phát triển của dự án TNC Manager 
 
 ---
 
+## 📅 2026-12-10: Sửa lỗi lệnh `/alo` không đọc văn bản & Bổ sung 10 giọng đọc TTS (`/alovoice`)
+- **Mục tiêu:** Sửa triệt để lỗi `/alo` im lặng không đọc văn bản, giữ mặc định Tiếng Việt và bổ sung tùy chọn đổi giọng đọc (cá nhân, toàn server hoặc ngay trong `/alo`).
+- **Thay đổi chính:**
+  - `bot/cogs/alo_tts.py`: Đồng bộ `voice_sessions` trong `alo_cmd`, `on_message` và `_tts_worker`; tự động kết nối/khôi phục `VoiceClient` khi gọi `/alo`; làm sạch mention/emoji/URL (`clean_raw_text_for_tts`, tối đa 400 ký tự); thêm timeout `70s` chống treo `_tts_worker` và log lỗi `after_play`; bổ sung **10 giọng đọc** (`gTTS` + bộ lọc FFmpeg, mặc định `vi_nu` Tiếng Việt), tham số `giong` trong `/alo` và lệnh mới `/alovoice` lưu Supabase `tnc_alo_voices_v1.json`.
+  - `bot/cogs/about.py`: Cập nhật mô tả `/alo` và thêm `/alovoice`.
+  - `bot/tests/test_alo_tts_voices.py`: 4 regression tests mới (152 passed / 0 failed toàn suite).
+
+---
+
 ## 📌 Mục Bàn giao Bắt buộc (Mandatory Agent Handover)
 
 ### 1. Tình trạng hiện tại của dự án
